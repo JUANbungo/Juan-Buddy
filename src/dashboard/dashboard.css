@@ -296,6 +296,21 @@ header h1:hover { color: #fff; }
   .marquee-track { animation: care-marquee-scroll 11s linear infinite; }
 }
 
+.mood-chip {
+  margin: 8px 16px 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--inner);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fbbf24;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+}
+
+.mood-chip.hidden { display: none; }
+
 .care-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

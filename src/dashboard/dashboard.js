@@ -403,6 +403,18 @@ function render(snapshot) {
   setMeter('happy', s.meters.happiness);
   setMeter('xp', Math.min(100, (s.pet.xp / Math.max(1, d.nextLevelXp)) * 100));
 
+  const moodChip = el('mood-chip');
+  if (moodChip) {
+    const mood = petMoodNow(s);
+    const chipMood = mood && mood.label ? mood : null;
+    if (chipMood) {
+      moodChip.textContent = mood.emoji + ' ' + tr(chipMood.label);
+      moodChip.classList.remove('hidden');
+    } else {
+      moodChip.classList.add('hidden');
+    }
+  }
+
   const stateBadge = el('play-state');
   const t = Date.now();
   stateBadge.textContent = s.flags.sleeping ? 'SLEEPING'
@@ -1540,6 +1552,21 @@ function stageStateFor() {
   if (s.effects && s.effects.eatUntil > t) return 'EAT';
   if (s.effects && s.effects.happyUntil > t) return 'HAPPY';
   return s.activity || s.flags.working ? 'WALK' : 'IDLE';
+}
+
+function petMoodNow(s) {
+  if (!s || s.dead) return null;
+  if (!s.pet || s.pet.stage === 'egg') return null;
+  const t = Date.now();
+  const m = s.meters || {};
+  if (s.flags && s.flags.sleeping) return null;
+  if (s.effects && s.effects.eatUntil > t) return { id: 'eating', emoji: '\u{1F60B}' };
+  if (s.effects && s.effects.happyUntil > t) return { id: 'happy', emoji: '\u{1F496}' };
+  if (m.hunger <= 10 || m.energy <= 10 || m.happiness <= 10) return { id: 'critical', emoji: '\u{1F62D}', label: 'Needs care NOW!' };
+  if (m.hunger < 25) return { id: 'hungry', emoji: '\u{1F377}', label: 'Hungry' };
+  if (m.energy < 25) return { id: 'tired', emoji: '\u{1F634}', label: 'Tired' };
+  if (m.happiness < 25) return { id: 'sad', emoji: '\u{1F622}', label: 'Sad' };
+  return null;
 }
 
 const skinCanvas = document.createElement('canvas');
@@ -3384,6 +3411,58 @@ function drawBattleFx(now) {
   stageCtx.restore();
 }
 
+function roundRectPath(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y);
+  g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r);
+  g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h);
+  g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r);
+  g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+
+function drawMoodBubble(now) {
+  const s = latest && latest.state;
+  const mood = petMoodNow(s);
+  if (!mood || !petDrawInfo) return;
+  const size = Math.max(26, Math.min(40, petDrawInfo.contentH * 0.42));
+  const bob = Math.sin(now / 320) * 2.5;
+  const bx = petDrawInfo.cx + (petDrawInfo.dir || 1) * size * 0.9 - size / 2;
+  const by = petDrawInfo.topY - size * 0.85 + bob;
+  const g = stageCtx;
+  g.save();
+  g.globalAlpha = 0.94;
+  g.fillStyle = '#ffffff';
+  roundRectPath(g, bx, by, size, size, size * 0.32);
+  g.fill();
+  g.strokeStyle = 'rgba(35, 25, 15, 0.55)';
+  g.lineWidth = 2;
+  g.stroke();
+  const tx = petDrawInfo.cx;
+  const ty = by + size - 1;
+  g.beginPath();
+  g.moveTo(tx - 5, ty - 2);
+  g.lineTo(tx + 5, ty - 2);
+  g.lineTo(tx + 1, ty + 7);
+  g.closePath();
+  g.fillStyle = '#ffffff';
+  g.fill();
+  g.beginPath();
+  g.moveTo(tx - 5, ty - 2);
+  g.lineTo(tx + 1, ty + 7);
+  g.lineTo(tx + 5, ty - 2);
+  g.stroke();
+  g.font = Math.round(size * 0.62) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(mood.emoji, bx + size / 2, by + size / 2 + 1);
+  g.restore();
+}
+
 function drawStagePet(now) {
   const groundY = STAGE_GROUND;
   stageCtx.clearRect(0, 0, petStageCanvas.width, petStageCanvas.height);
@@ -3694,6 +3773,7 @@ function drawStagePet(now) {
   }
 
   drawEquippedOnPet(now, 'front');
+  drawMoodBubble(now);
   drawBattleFx(now);
 
   if (now < portalFlashUntil) {
