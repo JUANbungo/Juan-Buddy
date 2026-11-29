@@ -237,6 +237,12 @@ function createDashboardWindow() {
     },
   });
   dashboardWindow.loadFile(path.join(__dirname, 'src', 'dashboard', 'index.html'));
+  dashboardWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      dashboardWindow.setFullScreen(!dashboardWindow.isFullScreen());
+      event.preventDefault();
+    }
+  });
   dashboardWindow.on('closed', () => { dashboardWindow = null; });
 }
 
