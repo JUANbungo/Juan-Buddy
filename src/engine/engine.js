@@ -36,6 +36,14 @@ const UPGRADES = {
     id: 'toys', name: 'Toy Box', max: 5, baseCost: 45, growth: 1.8,
     desc: 'Playing gives 25% more happiness per level.',
   },
+  radio: {
+    id: 'radio', name: 'Cozy Radio', max: 5, baseCost: 60, growth: 1.9,
+    desc: 'Happiness drains 8% slower per level.',
+  },
+  lamp: {
+    id: 'lamp', name: 'Night Lamp', max: 5, baseCost: 75, growth: 1.9,
+    desc: 'Sleeping restores 10% more energy per level.',
+  },
   job: {
     id: 'job', name: 'Job Promotion', max: 10, baseCost: 1000, growth: 2.0, startLevel: 1,
     desc: 'Earns +60% coins per level while working.',
@@ -383,7 +391,7 @@ const UNLOCKS = [
   { id: 'items', day: 3, icon: '\ud83c\udf92', name: 'Cozy Bag', desc: 'Buy and equip cosmetics & relic gear \u2014 bonuses to STR/DEF/AGI/MAG/LUK' },
   { id: 'battle', day: 7, icon: '\u2694\ufe0f', name: 'Battle Arena', desc: 'Fight monsters, earn glory \u2014 stat points every level up' },
   { id: 'gear', day: 14, icon: '\ud83d\udee1\ufe0f', name: 'Gear Forge', desc: 'Equip weapons, armor and charms \u2014 best gear in the gacha' },
-  { id: 'path', day: 30, icon: '\ud83c\udf00', name: 'Destiny Path', desc: 'Commit to Work or Battle mastery \u2014 forever' },
+  { id: 'path', day: 15, icon: '\ud83c\udf00', name: 'Destiny Path', desc: 'Commit to Work or Battle mastery \u2014 forever' },
 ];
 
 const EVOLVE_LEVEL = 10;
@@ -890,7 +898,7 @@ function pullGearGacha(state, times) {
 function choosePath(state, pathId) {
   const gate = deadGate(state);
   if (gate) return gate;
-  if (!rpgUnlocked(state, 'path')) return { ok: false, message: '\ud83c\udf00 Destiny Path unlocks at 30 days played!' };
+  if (!rpgUnlocked(state, 'path')) return { ok: false, message: '\ud83c\udf00 Destiny Path unlocks at 15 days played!' };
   if (!['work', 'battle'].includes(pathId)) return { ok: false, message: 'Unknown path.' };
   const hadPath = !!state.path;
   const freeReset = hadPath && !!(state.milestones && state.milestones.pathReset100);
@@ -950,7 +958,7 @@ function defaultState() {
     meters: { hunger: 80, energy: 90, happiness: 85 },
     coins: 20,
     flags: { sleeping: false, working: false },
-    upgrades: { bed: 0, toys: 0, job: 1, feeder: 0 },
+    upgrades: { bed: 0, toys: 0, job: 1, feeder: 0, radio: 0, lamp: 0 },
     home: defaultHomeState(),
     farm: defaultFarmState(),
     activity: null,
@@ -973,7 +981,7 @@ function defaultState() {
     items: { owned: [], equipped: { Head: null, Neck: null, Back: null, Weapon: null, Armor: null, Relic: null } },
     skin: 'classic',
     skinsOwned: ['classic'],
-    settings: { bgmOn: true, bgmVol: 0.5, sfxVol: 0.7, pixelGraphics: true, theme: 'classic', wallPaw: 'auto' },
+    settings: { bgmOn: true, bgmVol: 0.5, sfxVol: 0.7, pixelGraphics: true, theme: 'classic', wallPaw: 'auto', fpsCap: 60, fpsCounter: false, gfxQuality: 'high', bitMode: '16', lang: 'en' },
     perks: { coins: 0, xp: 0, energy: 0, rest: 0 },
     pendingPerk: null,
     perksClaimed: 0,
@@ -1004,9 +1012,17 @@ function ensureState(state) {
     for (const k of ['bgmVol', 'sfxVol']) if (typeof state.settings[k] !== 'number' || Number.isNaN(state.settings[k])) state.settings[k] = fresh.settings[k];
     if (state.settings.theme === undefined) state.settings.theme = 'classic';
     if (state.settings.wallPaw === undefined) state.settings.wallPaw = 'auto';
+    if (state.settings.fpsCap === undefined) state.settings.fpsCap = 60;
+    if (state.settings.fpsCounter === undefined) state.settings.fpsCounter = false;
+    if (state.settings.gfxQuality === undefined) state.settings.gfxQuality = 'high';
+    if (state.settings.bitMode === undefined) state.settings.bitMode = '16';
+    if (state.settings.lang === undefined) state.settings.lang = 'en';
   }
   if (state.statPoints === undefined) state.statPoints = 0;
   if (state.path === undefined) state.path = null;
+  const freshDefaults = defaultState();
+  if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = { ...freshDefaults.upgrades };
+  for (const k of Object.keys(freshDefaults.upgrades)) if (state.upgrades[k] === undefined) state.upgrades[k] = freshDefaults.upgrades[k];
   if (state.items === undefined) {
     state.items = fresh.items;
   } else {
@@ -1160,7 +1176,7 @@ function tick(state, dtSeconds, offline) {
     if (offline) state.lastSeen = Date.now();
     return [];
   }
-  const scale = offline ? 0.35 : 1;
+  const scale = offline ? 0.15 : 1;
   const m = state.meters;
   const f = state.flags;
   const bedFactor = Math.pow(0.88, state.upgrades.bed);
@@ -1197,7 +1213,7 @@ function tick(state, dtSeconds, offline) {
   happinessDrain *= decayMul;
 
   if (f.sleeping) {
-    m.energy = clampMeter(state, 'energy', m.energy + 0.8 * (1 + perkPct(state, 'rest')) * (1 + Math.min(0.9, col.totals.recoverySpeedPct || 0)) * dt);
+    m.energy = clampMeter(state, 'energy', m.energy + 0.8 * (1 + perkPct(state, 'rest')) * (1 + Math.min(0.9, col.totals.recoverySpeedPct || 0)) * (1 + 0.1 * (state.upgrades.lamp || 0)) * dt);
     hungerDrain = 0.02;
   } else if (offline) {
     const gained = coinRate(state) * OFFLINE_RATE * dt;
@@ -1215,7 +1231,7 @@ function tick(state, dtSeconds, offline) {
 
   m.hunger = clamp100(m.hunger - hungerDrain * dt * scale * careScale);
   if (!f.sleeping) m.energy = clamp100(m.energy - energyDrain * dt * scale * careScale);
-  m.happiness = clamp100(m.happiness - happinessDrain * dt * scale * careScale);
+  m.happiness = clamp100(m.happiness - happinessDrain * (1 - Math.min(0.4, 0.08 * (state.upgrades.radio || 0))) * dt * scale * careScale);
 
   if (f.working && m.energy <= 2) {
     f.working = false;
@@ -1960,6 +1976,8 @@ function derivedStats(state) {
       toys: upgradeCost('toys', state.upgrades.toys),
       job: upgradeCost('job', state.upgrades.job),
       feeder: upgradeCost('feeder', state.upgrades.feeder),
+      radio: upgradeCost('radio', state.upgrades.radio),
+      lamp: upgradeCost('lamp', state.upgrades.lamp),
     },
     stage: {
       id: stage.id,
@@ -2043,11 +2061,16 @@ function derivedStats(state) {
 }
 
 function setSettings(state, payload) {
-  if (!state.settings) state.settings = { bgmOn: true, bgmVol: 0.5, sfxVol: 0.7, pixelGraphics: true, theme: 'classic', wallPaw: 'auto' };
+  if (!state.settings) state.settings = { bgmOn: true, bgmVol: 0.5, sfxVol: 0.7, pixelGraphics: true, theme: 'classic', wallPaw: 'auto', fpsCap: 60, fpsCounter: false, gfxQuality: 'high', bitMode: '16', lang: 'en' };
   if (!payload || typeof payload !== 'object') return { ok: false, message: 'No settings given.' };
   const t = state.settings;
   if (payload.bgmOn !== undefined) t.bgmOn = !!payload.bgmOn;
   if (payload.pixelGraphics !== undefined) t.pixelGraphics = !!payload.pixelGraphics;
+  if (payload.fpsCap !== undefined) { const v = Number(payload.fpsCap); t.fpsCap = [0, 30, 60, 120].includes(v) ? v : 60; }
+  if (payload.fpsCounter !== undefined) t.fpsCounter = !!payload.fpsCounter;
+  if (payload.gfxQuality !== undefined && ['low', 'medium', 'high'].includes(payload.gfxQuality)) t.gfxQuality = payload.gfxQuality;
+  if (payload.bitMode !== undefined && ['8', '16', '24', '32'].includes(String(payload.bitMode))) t.bitMode = String(payload.bitMode);
+  if (payload.lang !== undefined && ['en', 'fil', 'th', 'id', 'ja', 'zh', 'vi'].includes(payload.lang)) t.lang = payload.lang;
   if (payload.theme !== undefined && ['classic', 'mint', 'sky', 'berry', 'violet', 'sunset'].includes(payload.theme)) t.theme = payload.theme;
   if (payload.wallPaw !== undefined && ['auto', 'cream', 'sky_blue', 'sakura_pink', 'mint_green', 'lavender', 'peach', 'dark_coffee', 'aqua', 'sunshine_yellow', 'periwinkle'].includes(payload.wallPaw)) t.wallPaw = payload.wallPaw;
   for (const k of ['bgmVol', 'sfxVol']) {

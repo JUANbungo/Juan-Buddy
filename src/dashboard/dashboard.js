@@ -11,8 +11,55 @@ let bgmOverride = null;
 let bgmOverrideUntil = 0;
 let bgmStarted = false;
 
+const i18n = window.JBI18n || { LANGS: [], t: (s2) => s2, apply: () => {}, setLang: () => {}, getLang: () => 'en' };
+const tr = (s2) => i18n.t(s2);
+let fpsCap = 60;
+let fpsCounterOn = false;
+let gfxQuality = 'high';
+let bitMode = '16';
+let applyStageDpr = () => {};
+let lastFrameAt = 0;
+let fpsFrames = 0;
+let fpsWindowStart = 0;
+
 function smoothOfSettings(st) {
   return !!(st && st.pixelGraphics === false);
+}
+
+function wantsSmooth() {
+  return smoothGraphics || bitMode === '24' || bitMode === '32';
+}
+
+function applyQuality(quality) {
+  gfxQuality = ['low', 'medium', 'high'].includes(quality) ? quality : 'high';
+  if (typeof document !== 'undefined' && document.body && document.body.classList) {
+    document.body.classList.toggle('gfx-low', gfxQuality === 'low');
+    document.body.classList.toggle('gfx-medium', gfxQuality === 'medium');
+  }
+  if (window.JuanBuddyEco && window.JuanBuddyEco.setEnabled) window.JuanBuddyEco.setEnabled(gfxQuality !== 'low');
+  applyStageDpr();
+}
+
+function applyBitMode(mode) {
+  bitMode = ['8', '16', '24', '32'].includes(String(mode)) ? String(mode) : '16';
+  if (typeof document !== 'undefined' && document.body && document.body.classList) {
+    ['8', '16', '24', '32'].forEach((m) => document.body.classList.toggle('bit-' + m, bitMode === m));
+  }
+  applyStageDpr();
+}
+
+function tickFps(now) {
+  fpsFrames += 1;
+  if (!fpsWindowStart) fpsWindowStart = now;
+  if (now - fpsWindowStart < 500) return;
+  const fps = Math.round((fpsFrames * 1000) / (now - fpsWindowStart));
+  fpsFrames = 0;
+  fpsWindowStart = now;
+  const chip = el('fps-chip');
+  if (chip) {
+    chip.textContent = fps + ' FPS';
+    chip.classList.toggle('hidden', !fpsCounterOn);
+  }
 }
 
 function applyGraphics(smooth) {
@@ -82,6 +129,16 @@ function paintSettingsControls(st) {
   if (gfxSelect && document.activeElement !== gfxSelect) gfxSelect.value = st.pixelGraphics === false ? 'smooth' : 'pixel';
   if (bgmRange && document.activeElement !== bgmRange) bgmRange.value = String(Math.round((st.bgmVol || 0.5) * 100));
   if (sfxRange && document.activeElement !== sfxRange) sfxRange.value = String(Math.round((st.sfxVol || 0.7) * 100));
+  const fpsSel = el('set-fps');
+  if (fpsSel && document.activeElement !== fpsSel) fpsSel.value = String(st.fpsCap === undefined ? 60 : st.fpsCap);
+  const fpsCounter = el('set-fps-counter');
+  if (fpsCounter) fpsCounter.checked = !!st.fpsCounter;
+  const qualitySel = el('set-quality');
+  if (qualitySel && document.activeElement !== qualitySel) qualitySel.value = st.gfxQuality || 'high';
+  const bitSel = el('set-bit');
+  if (bitSel && document.activeElement !== bitSel) bitSel.value = String(st.bitMode || '16');
+  const langSel = el('set-lang');
+  if (langSel && document.activeElement !== langSel) langSel.value = i18n.getLang();
   const swatches = document.querySelectorAll('.theme-swatch');
   if (swatches && swatches.forEach) swatches.forEach((sw) => {
     sw.classList.toggle('on', sw.dataset && sw.dataset.theme === (st.theme || 'classic'));
@@ -108,6 +165,8 @@ function clearNamedFlag() {
 function maybeShowNameModal() {
   const modal = el('name-modal');
   if (!modal || namedAlready() || !latest) return;
+  const splash = el('splash');
+  if (splash && !splash.classList.contains('hidden')) return;
   const s = latest.state;
   if (s && s.pet && s.pet.name === 'Buddy' && s.pet.stage === 'egg' && modal.classList.contains('hidden')) {
     modal.classList.remove('hidden');
@@ -201,10 +260,14 @@ function playActionSound(action, res) {
   if (action === 'claimDaily' && cuteSfx) cuteSfx.play('stamp');
 }
 const UPGRADE_META = {
+  bed: { icon: '🛏️', title: 'Cozy Bed', desc: 'Energy drains 12% slower per level' },
+  toys: { icon: '🧸', title: 'Toy Box', desc: 'Play gives +25% happiness per level' },
+  radio: { icon: '📻', title: 'Cozy Radio', desc: 'Happiness drains 8% slower per level' },
+  lamp: { icon: '💡', title: 'Night Lamp', desc: 'Sleeping restores 10% more energy per level' },
   job: { icon: '📈', title: 'Job Promotion', desc: '+60% coins per level while working' },
   feeder: { icon: '🍽', title: 'Auto-Feeder', desc: 'Auto-feeds a Snack below 20 hunger' },
 };
-const UPGRADE_MAX = { bed: 5, toys: 5, job: 10, feeder: 1 };
+const UPGRADE_MAX = { bed: 5, toys: 5, job: 10, feeder: 1, radio: 5, lamp: 5 };
 
 let latest = null;
 const renderTextCache = {};
@@ -280,6 +343,15 @@ function render(snapshot) {
     if (wantSmooth !== smoothGraphics) applyGraphics(wantSmooth);
     if (d.settings.theme && d.settings.theme !== currentTheme) applyTheme(d.settings.theme);
     if (d.settings.wallPaw && d.settings.wallPaw !== currentWallPaw) applyWallPaw(d.settings.wallPaw);
+    if (d.settings.gfxQuality && d.settings.gfxQuality !== gfxQuality) applyQuality(d.settings.gfxQuality);
+    if (d.settings.bitMode && d.settings.bitMode !== bitMode) applyBitMode(d.settings.bitMode);
+    if (typeof d.settings.fpsCap === 'number') fpsCap = d.settings.fpsCap;
+    if (!!d.settings.fpsCounter !== fpsCounterOn) {
+      fpsCounterOn = !!d.settings.fpsCounter;
+      const chip = el('fps-chip');
+      if (chip) chip.classList.toggle('hidden', !fpsCounterOn);
+    }
+    if (d.settings.lang && !i18n.hasSaved() && i18n.getLang() !== d.settings.lang) i18n.setLang(d.settings.lang);
   }
   const weatherId = d.weather ? d.weather.id : 'clear';
   const wantRain = weatherId === 'stormy' ? 'storm' : weatherId === 'rainy' ? 'rain' : 'off';
@@ -289,7 +361,10 @@ function render(snapshot) {
     if (document.body && document.body.classList) document.body.classList.toggle('rain-active', wantRain !== 'off');
   }
   const homeTitle = el('home-title');
-  if (homeTitle) homeTitle.textContent = `🏠 ${s.pet.name}'s Home`;
+  if (homeTitle) {
+    const outdoorAct = activeOutdoorAct();
+    homeTitle.textContent = outdoorAct ? `🌍 ${outdoorAct.name || tr('Explore')}` : stageScene === 'farm' ? `🌾 ${tr('Farm')}` : stageScene === 'park' ? '🌿 Buddy Park' : `🏠 ${s.pet.name}'s Home`;
+  }
   maybeShowNameModal();
   maybeShowPerkModal(d);
   arenaSyncPack();
@@ -332,6 +407,19 @@ function render(snapshot) {
   setMeter('happy', s.meters.happiness);
   setMeter('xp', Math.min(100, (s.pet.xp / Math.max(1, d.nextLevelXp)) * 100));
 
+  const moodChip = el('mood-chip');
+  if (moodChip) {
+    const mood = petMoodNow(s);
+    const chipMood = mood && mood.label ? mood : null;
+    if (chipMood) {
+      moodChip.textContent = mood.emoji + ' ' + tr(chipMood.label);
+      moodChip.classList.remove('hidden');
+    } else {
+      moodChip.classList.add('hidden');
+    }
+  }
+  lowMeterNotify(s);
+
   const stateBadge = el('play-state');
   const t = Date.now();
   stateBadge.textContent = s.flags.sleeping ? 'SLEEPING'
@@ -339,9 +427,9 @@ function render(snapshot) {
     : s.effects.happyUntil > t ? 'HAPPY'
     : s.activity ? 'ON ACTIVITY'
     : s.flags.working ? 'WORKING'
-    : (d.statusText || 'IDLE').toUpperCase();
+    : tr((d.statusText || 'IDLE').toUpperCase());
 
-  if (d.weather) el('weather-chip').textContent = `${d.weather.icon} ${d.weather.label}`;
+  if (d.weather) el('weather-chip').textContent = `${d.weather.icon} ${tr(d.weather.label)}`;
   if (d.phase) {
     el('phase-chip').innerHTML = `<img class="phase-ico pixelated" src="assets/icons/${d.phase.id === 'night' ? 'weather_night_firefly' : 'weather_sun'}.png" alt="" draggable="false"> ${d.phase.label}`;
     if (window.JuanBuddyEco && window.JuanBuddyEco.setTimeOfDay) window.JuanBuddyEco.setTimeOfDay(d.phase.id === 'night' ? 'night' : 'day');
@@ -364,7 +452,7 @@ function render(snapshot) {
   if (questsPopOpen) renderQuestsPop();
 
   const metersNow = s.meters || {};
-  const careLow = metersNow.hunger <= 15 || metersNow.energy <= 10;
+  const careLow = metersNow.hunger <= 10 || metersNow.energy <= 10 || metersNow.happiness <= 10;
   el('danger-banner').classList.toggle('hidden', !!(s.dead || (s.flags && s.flags.sleeping) || !careLow));
   el('death-overlay').classList.toggle('hidden', !s.dead);
   if (s.dead) {
@@ -888,6 +976,34 @@ function updateBrandFace(s) {
 }
 
 const meterCache = {};
+const lowNotifyPrev = {};
+function notifyDesktop(text) {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
+    new Notification('Juan Buddy', { body: text });
+  } catch (err) { /* notifications unavailable */ }
+}
+function lowMeterNotify(s) {
+  if (!s || s.dead || (s.pet && s.pet.stage === 'egg')) return;
+  const m = s.meters || {};
+  const checks = [
+    { id: 'hunger', v: m.hunger, msg: 'Buddy is hungry!', icon: '🍗' },
+    { id: 'energy', v: m.energy, msg: 'Buddy is low on energy!', icon: '😴' },
+    { id: 'happiness', v: m.happiness, msg: 'Buddy is sad!', icon: '😢' },
+  ];
+  const first = Object.keys(lowNotifyPrev).length === 0;
+  for (const c of checks) {
+    const low = typeof c.v === 'number' && c.v < 25;
+    if (first) { lowNotifyPrev[c.id] = low; continue; }
+    if (low && !lowNotifyPrev[c.id] && !(c.id === 'energy' && s.flags && s.flags.sleeping)) {
+      const text = c.icon + ' ' + tr(c.msg);
+      showToast(text, 2600);
+      try { if (navigator.vibrate) navigator.vibrate(120); } catch (err) { /* no vibrate */ }
+      notifyDesktop(text);
+    }
+    lowNotifyPrev[c.id] = low;
+  }
+}
 function setMeter(prefix, value) {
   const rounded = Math.round(value);
   if (meterCache[prefix] === rounded) return;
@@ -1068,6 +1184,9 @@ function splashSetup() {
     if (sfx) sfx.play('click');
   });
 }
+const warnTrack = el('danger-banner-text');
+if (warnTrack) warnTrack.textContent = (`\u26a0\uFE0F ${tr('WARNING')} \u00B7 `).repeat(4);
+
 splashSetup();
 
 // ===== Battle Arena + Death/Revive integration (engine-authoritative economy) =====
@@ -1363,6 +1482,7 @@ let petDrawInfo = null;
 let stageV2Key = null;
 
 function spawnFx(kind, x, y, opts) {
+  if (gfxQuality === 'low') return;
   const o = opts || {};
   stageFx.push({ kind, x, y, vy: o.vy !== undefined ? o.vy : -0.5, life: 1, size: o.size || 16, wobble: Math.random() * 6 });
 }
@@ -1467,6 +1587,21 @@ function stageStateFor() {
   return s.activity || s.flags.working ? 'WALK' : 'IDLE';
 }
 
+function petMoodNow(s) {
+  if (!s || s.dead) return null;
+  if (!s.pet || s.pet.stage === 'egg') return null;
+  const t = Date.now();
+  const m = s.meters || {};
+  if (s.flags && s.flags.sleeping) return null;
+  if (s.effects && s.effects.eatUntil > t) return { id: 'eating', emoji: '\u{1F60B}' };
+  if (s.effects && s.effects.happyUntil > t) return { id: 'happy', emoji: '\u{1F496}' };
+  if (m.hunger <= 10 || m.energy <= 10 || m.happiness <= 10) return { id: 'critical', emoji: '\u{1F62D}', label: 'Needs care NOW!' };
+  if (m.hunger < 25) return { id: 'hungry', emoji: '\u{1F377}', label: 'Hungry' };
+  if (m.energy < 25) return { id: 'tired', emoji: '\u{1F634}', label: 'Tired' };
+  if (m.happiness < 25) return { id: 'sad', emoji: '\u{1F622}', label: 'Sad' };
+  return null;
+}
+
 const skinCanvas = document.createElement('canvas');
 skinCanvas.width = STAGE_W;
 skinCanvas.height = STAGE_H;
@@ -1478,7 +1613,7 @@ function drawWithSkin(drawFn, tint) {
   }
   const sctx = skinCanvas.getContext('2d');
   sctx.clearRect(0, 0, STAGE_W, STAGE_H);
-  sctx.imageSmoothingEnabled = smoothGraphics;
+  sctx.imageSmoothingEnabled = wantsSmooth();
   drawFn(sctx);
   sctx.globalCompositeOperation = 'source-atop';
   sctx.fillStyle = tint;
@@ -2079,7 +2214,7 @@ function doorRectOf() {
   const saved = s && s.home && s.home.layout ? s.home.layout : {};
   const layout = homeEditMode && layoutDraft ? layoutDraft : saved;
   const d = (layout && layout.door) || { x: DOOR_RECT.x, y: DOOR_RECT.y };
-  return { x: d.x, y: d.y, w: DOOR_RECT.w, h: DOOR_RECT.h };
+  return { x: d.x, y: Math.max(150, Math.min(212, d.y)), w: DOOR_RECT.w, h: DOOR_RECT.h };
 }
 const DEFAULT_FURNITURE_LAYOUT = {
   cozy_bed: { x: 96, y: 352 },
@@ -2118,6 +2253,9 @@ function setScene(scene) {
   stageScene = scene === 'farm' || scene === 'park' || scene === 'home' ? scene : 'home';
   playWavSafe(WAV.tab, 0.5);
   if (stageScene === 'home') {
+    // Leaving the floating market must drop the swim state, otherwise the water
+    // ripple around the pet's feet follows it back into the home scene.
+    petSwimActive = false;
     // Returning home must never leave the pet stuck on the wall (bug: pet ended
     // up at outdoor/farm heights after scene changes). Clamp onto the floor.
     if (petWalk.target && (petWalk.target.y < WALK_Y_MIN || petWalk.target.y > WALK_Y_MAX)) petWalk.target = null;
@@ -2426,11 +2564,13 @@ function updateHomeFarmBars() {
   }
   const editBar = el('edit-home-bar');
   if (editBar) editBar.classList.toggle('hidden', !(homeEditMode && stageScene === 'home'));
+  const outdoorNow = !!activeOutdoorAct();
+  const farmScene = stageScene === 'farm' && !outdoorNow;
   const topBar = el('farm-topbar');
-  if (topBar) topBar.classList.toggle('hidden', stageScene !== 'farm');
+  if (topBar) topBar.classList.toggle('hidden', !farmScene);
   const plusTab = el('farm-plus-tab');
-  if (plusTab) plusTab.classList.toggle('hidden', stageScene !== 'farm');
-  if (stageScene !== 'farm') {
+  if (plusTab) plusTab.classList.toggle('hidden', !farmScene);
+  if (!farmScene) {
     farmDrawerOpen = false;
     const drawer = el('farm-plus-drawer');
     if (drawer) drawer.classList.add('hidden');
@@ -2493,9 +2633,12 @@ function renderHomeFarmHud(s) {
         .map((pl, i) => (farmProgressUi(pl, s.farm) >= 1 && !farmWiltedUi(pl) ? i : -1))
         .filter((i) => i >= 0)
         .join(',');
+      const farmSceneBtn = document.querySelector('.scene-btn[data-scene="farm"]');
       if (lastFarmReadyKey !== undefined && readyKey !== lastFarmReadyKey && readyKey) {
         if (sfx) sfx.play('ready');
+        showToast(tr('🌾 Crops are ready to harvest!'), 2600);
       }
+      if (farmSceneBtn) farmSceneBtn.classList.toggle('farm-ready', !!readyKey);
       lastFarmReadyKey = readyKey;
     }
   } catch (err) { /* farm HUD unavailable */ }
@@ -2669,8 +2812,6 @@ const EXP8_SCENES = {
   '02_manila_baywalk': [
     { file: '02_manila_baywalk/water_shimmer_4f.png', frames: 4, x: 0, y: 192, step: 340 },
     { type: 'roam', file: '02_manila_baywalk/sea_birds_4f.png', frames: 4, w: 64, h: 48, count: 2, y0: 36, y1: 104, speed: 20 },
-    { type: 'patrol', file: '02_manila_baywalk/walking_people_4f.png', frames: 4, w: 64, h: 96, count: 2, x0: 50, x1: 590, y: 272, speed: 3, bob: 2 },
-    { type: 'patrol', file: '02_manila_baywalk/kalesa_4f.png', frames: 4, w: 176, h: 104, count: 1, x0: 30, x1: 440, y: 280, speed: 4 },
   ],
   '03_floating_market': [
     { file: '03_floating_market/canal_water_4f.png', frames: 4, x: 0, y: 200, step: 340 },
@@ -3309,6 +3450,58 @@ function drawBattleFx(now) {
   stageCtx.restore();
 }
 
+function roundRectPath(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y);
+  g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r);
+  g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h);
+  g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r);
+  g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+
+function drawMoodBubble(now) {
+  const s = latest && latest.state;
+  const mood = petMoodNow(s);
+  if (!mood || !petDrawInfo) return;
+  const size = Math.max(26, Math.min(40, petDrawInfo.contentH * 0.42));
+  const bob = Math.sin(now / 320) * 2.5;
+  const bx = petDrawInfo.cx + (petDrawInfo.dir || 1) * size * 0.9 - size / 2;
+  const by = petDrawInfo.topY - size * 0.85 + bob;
+  const g = stageCtx;
+  g.save();
+  g.globalAlpha = 0.94;
+  g.fillStyle = '#ffffff';
+  roundRectPath(g, bx, by, size, size, size * 0.32);
+  g.fill();
+  g.strokeStyle = 'rgba(35, 25, 15, 0.55)';
+  g.lineWidth = 2;
+  g.stroke();
+  const tx = petDrawInfo.cx;
+  const ty = by + size - 1;
+  g.beginPath();
+  g.moveTo(tx - 5, ty - 2);
+  g.lineTo(tx + 5, ty - 2);
+  g.lineTo(tx + 1, ty + 7);
+  g.closePath();
+  g.fillStyle = '#ffffff';
+  g.fill();
+  g.beginPath();
+  g.moveTo(tx - 5, ty - 2);
+  g.lineTo(tx + 1, ty + 7);
+  g.lineTo(tx + 5, ty - 2);
+  g.stroke();
+  g.font = Math.round(size * 0.62) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(mood.emoji, bx + size / 2, by + size / 2 + 1);
+  g.restore();
+}
+
 function drawStagePet(now) {
   const groundY = STAGE_GROUND;
   stageCtx.clearRect(0, 0, petStageCanvas.width, petStageCanvas.height);
@@ -3467,7 +3660,7 @@ function drawStagePet(now) {
     const prog = Math.max(0.04, Math.min(1, (s.pet.xp || 0) / 14));
     if (prog > 0.8 && Math.random() < 0.05) spawnFx('spark', STAGE_CX + (Math.random() * 40 - 20), 220, { vy: -0.3, size: 10 });
     stageCtx.save();
-    stageCtx.imageSmoothingEnabled = smoothGraphics;
+    stageCtx.imageSmoothingEnabled = wantsSmooth();
     const shake = prog > 0.6 ? Math.sin(now / 55) * 4 * prog : 0;
     const eggAnim = prog > 0.92 ? 'crack' : (now < eggExciteUntil || prog > 0.6 ? 'shaking' : 'idle');
     const eggFrames = sprites.petSheetFrames('egg', eggAnim);
@@ -3498,7 +3691,7 @@ function drawStagePet(now) {
     if (petSwimActive) yOff += Math.round(Math.sin(now / 320) * 3);
 
     stageCtx.save();
-    stageCtx.imageSmoothingEnabled = smoothGraphics;
+    stageCtx.imageSmoothingEnabled = wantsSmooth();
 
     const drawPath = (g) => {
       g.save();
@@ -3619,6 +3812,7 @@ function drawStagePet(now) {
   }
 
   drawEquippedOnPet(now, 'front');
+  drawMoodBubble(now);
   drawBattleFx(now);
 
   if (now < portalFlashUntil) {
@@ -3965,7 +4159,7 @@ petStageCanvas.addEventListener('pointermove', (e) => {
   if (dragInfo.id === 'door') {
     layoutDraft.door = {
       x: Math.max(6, Math.min(400, Math.round(x - dragInfo.dx))),
-      y: Math.max(150, Math.min(282, Math.round(y - dragInfo.dy))),
+      y: Math.max(150, Math.min(212, Math.round(y - dragInfo.dy))),
     };
   } else {
     layoutDraft[dragInfo.id] = {
@@ -4001,6 +4195,13 @@ let eatPrevState = null;
 let eatMunchAt = 0;
 let stageLoopErrors = 0;
 (function stageLoop() {
+  const frameNow = performance.now();
+  if (lastFrameAt && fpsCap > 0 && frameNow - lastFrameAt < 1000 / fpsCap - 0.5) {
+    requestAnimationFrame(stageLoop);
+    return;
+  }
+  lastFrameAt = frameNow;
+  tickFps(frameNow);
   try {
   const stageNow = performance.now();
   // When the stage canvas is hidden (battle arena, feature panels open, tab in
@@ -4009,6 +4210,11 @@ let stageLoopErrors = 0;
   const stageVisible = !document.hidden && petStageCanvas && petStageCanvas.offsetParent !== null;
   if (stageVisible) {
   drawStagePet(stageNow);
+  if (stageScene === 'farm' && latest && latest.state && latest.state.farm && Math.random() < 0.03) {
+    const farmPlots = latest.state.farm.plots || [];
+    const readyIdx = farmPlots.findIndex((pl) => farmProgressUi(pl, latest.state.farm) >= 1 && !farmWiltedUi(pl));
+    if (readyIdx >= 0 && FARM_PLOTS[readyIdx]) spawnFx('spark', FARM_PLOTS[readyIdx].x, FARM_PLOTS[readyIdx].y - 40, { vy: -0.2, size: 12 });
+  }
   const stepSpecies = latest && latest.state && latest.state.pet ? sprites.normalizeSpeciesId(latest.state.pet.species || 'kala') : 'kala';
   const stepEvo = latest && latest.state && latest.state.pet && latest.state.pet.evolved;
   const stepFlying = FLYING_PETS.has(stepEvo ? `${stepSpecies}_evo` : stepSpecies);
@@ -4043,19 +4249,20 @@ let stageLoopErrors = 0;
 })();
 
 (function fitStageDpr() {
-  const apply = () => {
-    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  applyStageDpr = () => {
+    const maxDpr = gfxQuality === 'low' ? 1 : gfxQuality === 'medium' ? 2 : 3;
+    const dpr = Math.max(1, Math.min(bitMode === '8' ? 1 : maxDpr, window.devicePixelRatio || 1));
     const w = Math.round(STAGE_W * dpr);
     const h = Math.round(STAGE_H * dpr);
     if (petStageCanvas.width !== w) {
       petStageCanvas.width = w;
       petStageCanvas.height = h;
       stageCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      stageCtx.imageSmoothingEnabled = !smoothGraphics;
+      stageCtx.imageSmoothingEnabled = wantsSmooth();
     }
   };
-  apply();
-  window.addEventListener('resize', apply);
+  applyStageDpr();
+  window.addEventListener('resize', applyStageDpr);
 })();
 
 // Juan Bungo Reaper event: init overlay + reap→full-reset hook (returns to Title)
@@ -4171,7 +4378,8 @@ on('btn-daily','click', () => act('claimDaily'));
 let gachaBusy = false;
 
 function spawnConfetti(container, stars) {
-  const count = stars >= 5 ? 60 : stars >= 4 ? 34 : 18;
+  if (gfxQuality === 'low') return;
+  const count = Math.round((stars >= 5 ? 60 : stars >= 4 ? 34 : 18) * (gfxQuality === 'medium' ? 0.5 : 1));
   const cols = ['#fbbf24', '#fb7185', '#a78bfa', '#38bdf8', '#4ade80', '#f472b6'];
   for (let i = 0; i < count; i += 1) {
     const p = document.createElement('div');
@@ -4492,6 +4700,52 @@ if (ecoThemePicks) {
   });
 }
 
+const fpsSelect = el('set-fps');
+if (fpsSelect) fpsSelect.addEventListener('change', async () => {
+  await api.action('setSettings', { fpsCap: Number(fpsSelect.value) });
+  if (sfx) sfx.play('click');
+});
+const fpsCounterInput = el('set-fps-counter');
+if (fpsCounterInput) fpsCounterInput.addEventListener('change', async () => {
+  await api.action('setSettings', { fpsCounter: fpsCounterInput.checked });
+  if (sfx) sfx.play('click');
+});
+const qualitySelect = el('set-quality');
+if (qualitySelect) qualitySelect.addEventListener('change', async () => {
+  applyQuality(qualitySelect.value);
+  await api.action('setSettings', { gfxQuality: qualitySelect.value });
+  if (sfx) sfx.play('click');
+});
+const bitSelect = el('set-bit');
+if (bitSelect) bitSelect.addEventListener('change', async () => {
+  applyBitMode(bitSelect.value);
+  await api.action('setSettings', { bitMode: bitSelect.value });
+  if (sfx) sfx.play('click');
+});
+
+function populateLangSelect(sel) {
+  if (!sel || !i18n.LANGS) return;
+  sel.innerHTML = '';
+  for (const l of i18n.LANGS) {
+    const opt = document.createElement('option');
+    opt.value = l.id;
+    opt.textContent = l.label;
+    sel.appendChild(opt);
+  }
+  sel.value = i18n.getLang();
+}
+function wireLangSelect(sel) {
+  if (!sel) return;
+  populateLangSelect(sel);
+  sel.addEventListener('change', () => {
+    i18n.setLang(sel.value);
+    api.action('setSettings', { lang: sel.value });
+    if (sfx) sfx.play('click');
+  });
+}
+wireLangSelect(el('splash-lang'));
+wireLangSelect(el('set-lang'));
+
 document.addEventListener('pointerdown', startBgmOnGesture);
 
 document.addEventListener('click', (e) => {
@@ -4572,7 +4826,7 @@ function renderRpg(d) {
   el('path-lock').classList.toggle('hidden', pu.unlocked);
   el('path-body').classList.toggle('hidden', !pu.unlocked);
   if (!pu.unlocked) {
-    el('path-lock').textContent = `${pu.icon || '\ud83c\udf00'} ${pu.name} opens in ${pu.daysLeft} more day${pu.daysLeft === 1 ? '' : 's'} (${rpg.daysPlayed}/30 days)`;
+    el('path-lock').textContent = `${pu.icon || '\ud83c\udf00'} ${pu.name} opens in ${pu.daysLeft} more day${pu.daysLeft === 1 ? '' : 's'} (${rpg.daysPlayed}/15 days)`;
   } else {
     const chosen = el('path-chosen');
     const cardsEl = el('path-cards');
@@ -4669,6 +4923,7 @@ function clearEvoPopupFlags() {
   } catch (err) { /* ignore */ }
 }
 
+let evoPopupRaf = 0;
 function showEvoPopup(speciesId) {
   const popup = el('evo-popup');
   const canvasEl = el('evo-canvas');
@@ -4677,17 +4932,48 @@ function showEvoPopup(speciesId) {
   const cctx = canvasEl.getContext('2d');
   cctx.imageSmoothingEnabled = false;
   cctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-  const evoSingle = evoSingleFor(speciesId, 'IDLE');
-  const evoFrame = !evoSingle ? evoSheetFrameFor(speciesId, 'IDLE') : null;
-  if (evoSingle) {
-    cctx.drawImage(evoSingle, 0, 0, canvasEl.width, canvasEl.height);
-  } else if (evoFrame) {
-    cctx.drawImage(evoFrame.img, evoFrame.idx * evoFrame.frameW, 0, evoFrame.frameW, evoFrame.frameH, 0, 0, canvasEl.width, canvasEl.height);
+  const drawEvolved = (img) => cctx.drawImage(img, 0, 0, canvasEl.width, canvasEl.height);
+  const animateEvoFrames = (frames, fps) => {
+    cancelAnimationFrame(evoPopupRaf);
+    const t0 = performance.now();
+    const loop = (t) => {
+      if (popup.classList.contains('hidden')) return;
+      cctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      drawEvolved(frames[Math.floor((((t || performance.now()) - t0) * fps) / 1000) % frames.length]);
+      evoPopupRaf = requestAnimationFrame(loop);
+    };
+    evoPopupRaf = requestAnimationFrame(loop);
+  };
+  // Prefer the real evolved sheet art (same source the stage draws); the old
+  // evolutions/ single+sheet assets are missing for newer pets, whose procedural
+  // fallback then draws the DONOR species (e.g. evolving Banog showed Nila).
+  const evoId = `${sprites.normalizeSpeciesId(speciesId)}_evo`;
+  const anim = sprites.petSheetAnim('IDLE', evoId);
+  const hasEvoSheet = !!(anim && sprites.petSheetInfo(evoId, anim));
+  const frames = anim ? sprites.petSheetFrames(evoId, anim) : null;
+  if (frames && frames.length) {
+    animateEvoFrames(frames, sprites.petSheetFps(evoId, anim));
+  } else if (hasEvoSheet) {
+    let tries = 0;
+    const waitFrames = () => {
+      const fr = sprites.petSheetFrames(evoId, anim);
+      if (fr && fr.length) animateEvoFrames(fr, sprites.petSheetFps(evoId, anim));
+      else if (++tries < 90) evoPopupRaf = requestAnimationFrame(waitFrames);
+    };
+    evoPopupRaf = requestAnimationFrame(waitFrames);
   } else {
-    try {
-      const bank = sprites.ensurePetSprites(speciesId);
-      if (bank && bank.IDLE) cctx.drawImage(bank.IDLE[0], 0, 0, canvasEl.width, canvasEl.height);
-    } catch (err) { /* fallback keeps frame empty */ }
+    const evoSingle = evoSingleFor(speciesId, 'IDLE');
+    const evoFrame = !evoSingle ? evoSheetFrameFor(speciesId, 'IDLE') : null;
+    if (evoSingle) {
+      drawEvolved(evoSingle);
+    } else if (evoFrame) {
+      cctx.drawImage(evoFrame.img, evoFrame.idx * evoFrame.frameW, 0, evoFrame.frameW, evoFrame.frameH, 0, 0, canvasEl.width, canvasEl.height);
+    } else {
+      try {
+        const bank = sprites.ensurePetSprites(speciesId);
+        if (bank && bank.IDLE) drawEvolved(bank.IDLE[0]);
+      } catch (err) { /* fallback keeps frame empty */ }
+    }
   }
   popup.classList.remove('hidden');
   spawnConfetti(popup, 5);
