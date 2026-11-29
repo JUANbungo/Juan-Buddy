@@ -493,6 +493,7 @@
     ev.feathers = [];
     ev.featherRefill = false;
     setLayers(false);
+    if (octx) octx.clearRect(0, 0, STAGE_W, STAGE_H);
     if (blocker) blocker.style.display = 'none';
     if (gameoverEl) gameoverEl.style.display = 'none';
     if (wrap) wrap.style.transform = ev.prevWrapTransform || '';
@@ -603,6 +604,13 @@
         beginReset();
         return;
       }
+    }
+
+    // banish finished this tick -> phase is now 'off'; wipe the overlay and stop
+    // drawing, otherwise the reaper gets repainted at full alpha and stays stuck
+    if (ev.phase === 'off') {
+      if (octx) octx.clearRect(0, 0, STAGE_W, STAGE_H);
+      return;
     }
 
     // ---- reaper position ----

@@ -992,7 +992,6 @@ function lowMeterNotify(s) {
     { id: 'happiness', v: m.happiness, msg: 'Buddy is sad!', icon: '😢' },
   ];
   const first = Object.keys(lowNotifyPrev).length === 0;
-  let critical = false;
   for (const c of checks) {
     const low = typeof c.v === 'number' && c.v < 25;
     if (first) { lowNotifyPrev[c.id] = low; continue; }
@@ -1003,15 +1002,7 @@ function lowMeterNotify(s) {
       notifyDesktop(text);
     }
     lowNotifyPrev[c.id] = low;
-    if (typeof c.v === 'number' && c.v <= 10) critical = true;
   }
-  if (critical && !lowNotifyPrev.critical && !first) {
-    const text = '⚠️ ' + tr('Your buddy needs care NOW!');
-    showToast(text, 3200);
-    try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch (err) { /* no vibrate */ }
-    notifyDesktop(text);
-  }
-  lowNotifyPrev.critical = critical;
 }
 function setMeter(prefix, value) {
   const rounded = Math.round(value);
@@ -2262,6 +2253,9 @@ function setScene(scene) {
   stageScene = scene === 'farm' || scene === 'park' || scene === 'home' ? scene : 'home';
   playWavSafe(WAV.tab, 0.5);
   if (stageScene === 'home') {
+    // Leaving the floating market must drop the swim state, otherwise the water
+    // ripple around the pet's feet follows it back into the home scene.
+    petSwimActive = false;
     // Returning home must never leave the pet stuck on the wall (bug: pet ended
     // up at outdoor/farm heights after scene changes). Clamp onto the floor.
     if (petWalk.target && (petWalk.target.y < WALK_Y_MIN || petWalk.target.y > WALK_Y_MAX)) petWalk.target = null;
@@ -4929,6 +4923,7 @@ function clearEvoPopupFlags() {
   } catch (err) { /* ignore */ }
 }
 
+let evoPopupRaf = 0;
 function showEvoPopup(speciesId) {
   const popup = el('evo-popup');
   const canvasEl = el('evo-canvas');
@@ -4937,17 +4932,48 @@ function showEvoPopup(speciesId) {
   const cctx = canvasEl.getContext('2d');
   cctx.imageSmoothingEnabled = false;
   cctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-  const evoSingle = evoSingleFor(speciesId, 'IDLE');
-  const evoFrame = !evoSingle ? evoSheetFrameFor(speciesId, 'IDLE') : null;
-  if (evoSingle) {
-    cctx.drawImage(evoSingle, 0, 0, canvasEl.width, canvasEl.height);
-  } else if (evoFrame) {
-    cctx.drawImage(evoFrame.img, evoFrame.idx * evoFrame.frameW, 0, evoFrame.frameW, evoFrame.frameH, 0, 0, canvasEl.width, canvasEl.height);
+  const drawEvolved = (img) => cctx.drawImage(img, 0, 0, canvasEl.width, canvasEl.height);
+  const animateEvoFrames = (frames, fps) => {
+    cancelAnimationFrame(evoPopupRaf);
+    const t0 = performance.now();
+    const loop = (t) => {
+      if (popup.classList.contains('hidden')) return;
+      cctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      drawEvolved(frames[Math.floor((((t || performance.now()) - t0) * fps) / 1000) % frames.length]);
+      evoPopupRaf = requestAnimationFrame(loop);
+    };
+    evoPopupRaf = requestAnimationFrame(loop);
+  };
+  // Prefer the real evolved sheet art (same source the stage draws); the old
+  // evolutions/ single+sheet assets are missing for newer pets, whose procedural
+  // fallback then draws the DONOR species (e.g. evolving Banog showed Nila).
+  const evoId = `${sprites.normalizeSpeciesId(speciesId)}_evo`;
+  const anim = sprites.petSheetAnim('IDLE', evoId);
+  const hasEvoSheet = !!(anim && sprites.petSheetInfo(evoId, anim));
+  const frames = anim ? sprites.petSheetFrames(evoId, anim) : null;
+  if (frames && frames.length) {
+    animateEvoFrames(frames, sprites.petSheetFps(evoId, anim));
+  } else if (hasEvoSheet) {
+    let tries = 0;
+    const waitFrames = () => {
+      const fr = sprites.petSheetFrames(evoId, anim);
+      if (fr && fr.length) animateEvoFrames(fr, sprites.petSheetFps(evoId, anim));
+      else if (++tries < 90) evoPopupRaf = requestAnimationFrame(waitFrames);
+    };
+    evoPopupRaf = requestAnimationFrame(waitFrames);
   } else {
-    try {
-      const bank = sprites.ensurePetSprites(speciesId);
-      if (bank && bank.IDLE) cctx.drawImage(bank.IDLE[0], 0, 0, canvasEl.width, canvasEl.height);
-    } catch (err) { /* fallback keeps frame empty */ }
+    const evoSingle = evoSingleFor(speciesId, 'IDLE');
+    const evoFrame = !evoSingle ? evoSheetFrameFor(speciesId, 'IDLE') : null;
+    if (evoSingle) {
+      drawEvolved(evoSingle);
+    } else if (evoFrame) {
+      cctx.drawImage(evoFrame.img, evoFrame.idx * evoFrame.frameW, 0, evoFrame.frameW, evoFrame.frameH, 0, 0, canvasEl.width, canvasEl.height);
+    } else {
+      try {
+        const bank = sprites.ensurePetSprites(speciesId);
+        if (bank && bank.IDLE) drawEvolved(bank.IDLE[0]);
+      } catch (err) { /* fallback keeps frame empty */ }
+    }
   }
   popup.classList.remove('hidden');
   spawnConfetti(popup, 5);
