@@ -74,6 +74,12 @@
     'Tired': { fil: 'Pagod', th: '\u0E40\u0E2B\u0E19\u0E37\u0E48\u0E2D\u0E22', id: 'Lelah', ja: '\u3064\u304B\u308C\u305F', zh: '\u7D2F\u4E86', vi: 'M\u1EC7t' },
     'Sad': { fil: 'Malungkot', th: '\u0E40\u0E2A\u0E35\u0E22\u0E43\u0E08', id: 'Sedih', ja: '\u304B\u306A\u3057\u3044', zh: '\u4F24\u5FC3', vi: 'Bu\u1ED3n' },
     'Needs care NOW!': { fil: 'Kailangan ng alaga NGAYON!', th: '\u0E15\u0E49\u0E2D\u0E07\u0E14\u0E39\u0E41\u0E25\u0E14\u0E48\u0E27\u0E19!', id: 'Butuh perhatian SEKARANG!', ja: '\u3059\u3050\u304A\u305B\u308F\u3092\uFF01', zh: '\u9700\u8981\u9A6C\u4E0A\u7167\u987E\uFF01', vi: 'C\u1EA7n ch\u0103m ngay!' },
+    '🌾 Crops are ready to harvest!': {
+      fil: '🌾 Panahon na aniin ang mga pananim!', th: '🌾 พืชผักพร้อมเก็บเกี่ยวแล้ว!', id: '🌾 Tanaman siap dipanen!', ja: '🌾 作物の収穌どきだよ！', zh: '🌾 作物可以收获了！', vi: '🌾 Cây trồng có thể thu hoạch rồi!' },
+    'Buddy is hungry!': { fil: 'Gutom na ang buddy mo!', th: 'เพื่อนหิวแล้ว!', id: 'Buddy lapar!', ja: 'バディはおなかすいてる！', zh: '伙伴饿了！', vi: 'Bạn bé đối rồi!' },
+    'Buddy is low on energy!': { fil: 'Lowbat na ang buddy mo!', th: 'เพื่อนเริ่มอ่อนล้า!', id: 'Energinya Buddy menipis!', ja: 'バディはつかれてる！', zh: '伙伴没力气了！', vi: 'Bạn bé sắp hết năng lượng!' },
+    'Buddy is sad!': { fil: 'Malungkot na ang buddy mo!', th: 'เพื่อนเศร้าแล้ว!', id: 'Buddy sedih!', ja: 'バディはかなしい…', zh: '伙伴伤心了！', vi: 'Bạn bé buồn rồi!' },
+    'Your buddy needs care NOW!': { fil: 'Kailangan ng buddy mo ng alaga NGAYON!', th: 'เพื่อนต้องดูแลด่วน!', id: 'Buddy butuh perhatian SEKARANG!', ja: 'バディがピンチ！すぐおせわを！', zh: '伙伴急需照顾！', vi: 'Bạn bé cần chăm NGAY!' },
     'WARNING': { fil: 'BABALA', th: 'คำเตือน', id: 'PERINGATAN', ja: '警告', zh: '警告', vi: 'CẢNH BÁO' },
     'Farm': { fil: 'Bukid', th: 'ฟาร์ม', id: 'Kebun', ja: '農場', zh: '农场', vi: 'Nông trại' },
     'Edit Home': { fil: 'I-edit ang Tahanan', th: 'แก้ไขบ้าน', id: 'Ubah Rumah', ja: 'おうち編集', zh: '编辑家', vi: 'Sửa nhà' },
@@ -225,13 +231,13 @@
       fil: '🧭 Landas ng Tadhana', th: '🧭 เส้นทางแห่งชะตากรรม', id: '🧭 Jalur Takdir',
       ja: '🧭 運命の道', zh: '🧭 命运之路', vi: '🧭 Con đường định mệnh',
     },
-    '— 30-day unlock · choose once, keep forever': {
-      fil: '— magbubukas pagkatapos ng 30 araw · piliin nang isang beses, para na habang-buhay',
-      th: '— ปลดล็อกใน 30 วัน · เลือกครั้งเดียว ไปตลอดกาล',
-      id: '— terbuka setelah 30 hari · pilih sekali, milik selamanya',
-      ja: '— 30日で解放 · 一度きりの選択、ずっと続く',
-      zh: '— 30天后解锁 · 一次选择，永久生效',
-      vi: '— mở sau 30 ngày · chọn một lần, giữ mãi mãi',
+    '— 15-day unlock · choose once, keep forever': {
+      fil: '— magbubukas pagkatapos ng 15 araw · piliin nang isang beses, para na habang-buhay',
+      th: '— ปลดล็อกใน 15 วัน · เลือกครั้งเดียว ไปตลอดกาล',
+      id: '— terbuka setelah 15 hari · pilih sekali, milik selamanya',
+      ja: '— 15日で解放 · 一度きりの選択、ずっと続く',
+      zh: '— 15天后解锁 · 一次选择，永久生效',
+      vi: '— mở sau 15 ngày · chọn một lần, giữ mãi mãi',
     },
     '🐾 Buddy Guide': { fil: '🐾 Gabay sa Buddy', th: '🐾 คู่มือเพื่อน', id: '🐾 Panduan Teman', ja: '🐾 なかまガイド', zh: '🐾 伙伴图鉴', vi: '🐾 Cẩm nang bạn' },
     '— hatching is RANDOM, your egg decides!': {

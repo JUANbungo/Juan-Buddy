@@ -260,10 +260,14 @@ function playActionSound(action, res) {
   if (action === 'claimDaily' && cuteSfx) cuteSfx.play('stamp');
 }
 const UPGRADE_META = {
+  bed: { icon: '🛏️', title: 'Cozy Bed', desc: 'Energy drains 12% slower per level' },
+  toys: { icon: '🧸', title: 'Toy Box', desc: 'Play gives +25% happiness per level' },
+  radio: { icon: '📻', title: 'Cozy Radio', desc: 'Happiness drains 8% slower per level' },
+  lamp: { icon: '💡', title: 'Night Lamp', desc: 'Sleeping restores 10% more energy per level' },
   job: { icon: '📈', title: 'Job Promotion', desc: '+60% coins per level while working' },
   feeder: { icon: '🍽', title: 'Auto-Feeder', desc: 'Auto-feeds a Snack below 20 hunger' },
 };
-const UPGRADE_MAX = { bed: 5, toys: 5, job: 10, feeder: 1 };
+const UPGRADE_MAX = { bed: 5, toys: 5, job: 10, feeder: 1, radio: 5, lamp: 5 };
 
 let latest = null;
 const renderTextCache = {};
@@ -359,7 +363,7 @@ function render(snapshot) {
   const homeTitle = el('home-title');
   if (homeTitle) {
     const outdoorAct = activeOutdoorAct();
-    homeTitle.textContent = outdoorAct ? `🌍 ${outdoorAct.name || tr('Explore')}` : stageScene === 'farm' ? `🌾 ${tr('Farm')}` : `🏠 ${s.pet.name}'s Home`;
+    homeTitle.textContent = outdoorAct ? `🌍 ${outdoorAct.name || tr('Explore')}` : stageScene === 'farm' ? `🌾 ${tr('Farm')}` : stageScene === 'park' ? '🌿 Buddy Park' : `🏠 ${s.pet.name}'s Home`;
   }
   maybeShowNameModal();
   maybeShowPerkModal(d);
@@ -414,6 +418,7 @@ function render(snapshot) {
       moodChip.classList.add('hidden');
     }
   }
+  lowMeterNotify(s);
 
   const stateBadge = el('play-state');
   const t = Date.now();
@@ -971,6 +976,43 @@ function updateBrandFace(s) {
 }
 
 const meterCache = {};
+const lowNotifyPrev = {};
+function notifyDesktop(text) {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
+    new Notification('Juan Buddy', { body: text });
+  } catch (err) { /* notifications unavailable */ }
+}
+function lowMeterNotify(s) {
+  if (!s || s.dead || (s.pet && s.pet.stage === 'egg')) return;
+  const m = s.meters || {};
+  const checks = [
+    { id: 'hunger', v: m.hunger, msg: 'Buddy is hungry!', icon: '🍗' },
+    { id: 'energy', v: m.energy, msg: 'Buddy is low on energy!', icon: '😴' },
+    { id: 'happiness', v: m.happiness, msg: 'Buddy is sad!', icon: '😢' },
+  ];
+  const first = Object.keys(lowNotifyPrev).length === 0;
+  let critical = false;
+  for (const c of checks) {
+    const low = typeof c.v === 'number' && c.v < 25;
+    if (first) { lowNotifyPrev[c.id] = low; continue; }
+    if (low && !lowNotifyPrev[c.id] && !(c.id === 'energy' && s.flags && s.flags.sleeping)) {
+      const text = c.icon + ' ' + tr(c.msg);
+      showToast(text, 2600);
+      try { if (navigator.vibrate) navigator.vibrate(120); } catch (err) { /* no vibrate */ }
+      notifyDesktop(text);
+    }
+    lowNotifyPrev[c.id] = low;
+    if (typeof c.v === 'number' && c.v <= 10) critical = true;
+  }
+  if (critical && !lowNotifyPrev.critical && !first) {
+    const text = '⚠️ ' + tr('Your buddy needs care NOW!');
+    showToast(text, 3200);
+    try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch (err) { /* no vibrate */ }
+    notifyDesktop(text);
+  }
+  lowNotifyPrev.critical = critical;
+}
 function setMeter(prefix, value) {
   const rounded = Math.round(value);
   if (meterCache[prefix] === rounded) return;
@@ -2181,7 +2223,7 @@ function doorRectOf() {
   const saved = s && s.home && s.home.layout ? s.home.layout : {};
   const layout = homeEditMode && layoutDraft ? layoutDraft : saved;
   const d = (layout && layout.door) || { x: DOOR_RECT.x, y: DOOR_RECT.y };
-  return { x: d.x, y: d.y, w: DOOR_RECT.w, h: DOOR_RECT.h };
+  return { x: d.x, y: Math.max(150, Math.min(212, d.y)), w: DOOR_RECT.w, h: DOOR_RECT.h };
 }
 const DEFAULT_FURNITURE_LAYOUT = {
   cozy_bed: { x: 96, y: 352 },
@@ -2597,9 +2639,12 @@ function renderHomeFarmHud(s) {
         .map((pl, i) => (farmProgressUi(pl, s.farm) >= 1 && !farmWiltedUi(pl) ? i : -1))
         .filter((i) => i >= 0)
         .join(',');
+      const farmSceneBtn = document.querySelector('.scene-btn[data-scene="farm"]');
       if (lastFarmReadyKey !== undefined && readyKey !== lastFarmReadyKey && readyKey) {
         if (sfx) sfx.play('ready');
+        showToast(tr('🌾 Crops are ready to harvest!'), 2600);
       }
+      if (farmSceneBtn) farmSceneBtn.classList.toggle('farm-ready', !!readyKey);
       lastFarmReadyKey = readyKey;
     }
   } catch (err) { /* farm HUD unavailable */ }
@@ -4120,7 +4165,7 @@ petStageCanvas.addEventListener('pointermove', (e) => {
   if (dragInfo.id === 'door') {
     layoutDraft.door = {
       x: Math.max(6, Math.min(400, Math.round(x - dragInfo.dx))),
-      y: Math.max(150, Math.min(282, Math.round(y - dragInfo.dy))),
+      y: Math.max(150, Math.min(212, Math.round(y - dragInfo.dy))),
     };
   } else {
     layoutDraft[dragInfo.id] = {
@@ -4171,6 +4216,11 @@ let stageLoopErrors = 0;
   const stageVisible = !document.hidden && petStageCanvas && petStageCanvas.offsetParent !== null;
   if (stageVisible) {
   drawStagePet(stageNow);
+  if (stageScene === 'farm' && latest && latest.state && latest.state.farm && Math.random() < 0.03) {
+    const farmPlots = latest.state.farm.plots || [];
+    const readyIdx = farmPlots.findIndex((pl) => farmProgressUi(pl, latest.state.farm) >= 1 && !farmWiltedUi(pl));
+    if (readyIdx >= 0 && FARM_PLOTS[readyIdx]) spawnFx('spark', FARM_PLOTS[readyIdx].x, FARM_PLOTS[readyIdx].y - 40, { vy: -0.2, size: 12 });
+  }
   const stepSpecies = latest && latest.state && latest.state.pet ? sprites.normalizeSpeciesId(latest.state.pet.species || 'kala') : 'kala';
   const stepEvo = latest && latest.state && latest.state.pet && latest.state.pet.evolved;
   const stepFlying = FLYING_PETS.has(stepEvo ? `${stepSpecies}_evo` : stepSpecies);
@@ -4782,7 +4832,7 @@ function renderRpg(d) {
   el('path-lock').classList.toggle('hidden', pu.unlocked);
   el('path-body').classList.toggle('hidden', !pu.unlocked);
   if (!pu.unlocked) {
-    el('path-lock').textContent = `${pu.icon || '\ud83c\udf00'} ${pu.name} opens in ${pu.daysLeft} more day${pu.daysLeft === 1 ? '' : 's'} (${rpg.daysPlayed}/30 days)`;
+    el('path-lock').textContent = `${pu.icon || '\ud83c\udf00'} ${pu.name} opens in ${pu.daysLeft} more day${pu.daysLeft === 1 ? '' : 's'} (${rpg.daysPlayed}/15 days)`;
   } else {
     const chosen = el('path-chosen');
     const cardsEl = el('path-cards');
