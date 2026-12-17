@@ -1,7 +1,7 @@
 {
   "name": "juan-buddy",
   "productName": "Juan Buddy",
-  "version": "0.1.0",
+  "version": "0.1.43",
   "description": "A cozy 16-bit idle pet RPG — hatch a mystery egg, evolve your buddy, and take care of it or lose it forever.",
   "main": "main.js",
   "author": "JUANbungo",
@@ -10,7 +10,7 @@
     "start": "electron .",
     "icons": "node scripts/generate-icons.js",
     "postinstall": "node scripts/generate-icons.js",
-    "test": "node test/engine.test.js && node test/features.test.js && node test/ui.test.js && node test/main.smoke.js",
+    "test": "node test/engine.test.js && node test/features.test.js && node test/ui.test.js && node test/i18n.test.js && node test/sprites.test.js && node test/arena.test.js && node test/battle-skills.test.js && node test/home-farm.test.js && node test/main.smoke.js",
     "dist": "electron-builder",
     "mobile:prep": "node scripts/prep-mobile.js",
     "mobile:sync": "npm run mobile:prep && npx cap sync android",
@@ -18,8 +18,11 @@
   },
   "devDependencies": {
     "@capacitor/android": "^6.2.3",
+    "@capacitor/app": "^6.0.2",
     "@capacitor/cli": "^6.2.3",
+    "@capacitor/ios": "^6.2.3",
     "@capacitor/core": "^6.2.3",
+    "@capacitor/local-notifications": "^6.1.0",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
   },
@@ -32,6 +35,12 @@
       "src/**/*",
       "assets/icons.js",
       "assets/sprites/**/*",
+      "assets/pets/**/*",
+      "assets/arena/**/*",
+      "assets/battle/**/*",
+      "assets/monsters/**/*",
+      "assets/death/**/*",
+      "assets/items/**/*",
       "assets/ads/**/*",
       "assets/bgm/*.mid",
       "assets/bgm/mp3/*.mp3",
@@ -40,7 +49,11 @@
       "scripts/generate-icons.js",
       "assets/branding/**/*",
       "assets/wallpapers/**/*",
-      "assets/scenes/**/*"
+      "assets/scenes/**/*",
+      "assets/stardew/**/*",
+      "assets/explore_8bit/**/*",
+      "assets/sfx/**/*",
+      "assets/audio/**/*"
     ],
     "win": {
       "icon": "assets/icon.png",

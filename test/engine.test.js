@@ -58,7 +58,8 @@ s.meters.hunger = 50;
 r = engine.feed(s, 'butter_chicken');
 assert(!r.ok, 'cannot afford butter chicken');
 assert(s.meters.hunger === 50, 'failed feed leaves hunger untouched');
-assert(engine.FOODS.samosa.cost === 0, 'samosa is free');
+assert(engine.FOODS.samosa.cost === 18, 'samosa has a price');
+assert(engine.FOODS.kaya_toast.cost === 15, 'kaya toast has a price');
 
 s = engine.defaultState();
 s.meters.energy = 40;
@@ -153,7 +154,7 @@ assert(s.meters.hunger > 30, 'auto-feeder feeds cheapest food when hungry');
 const d = engine.derivedStats(engine.defaultState());
 assert(d.coinRate === 0, 'idle coin rate is 0');
 assert(d.statusText === 'Chilling', 'default status text');
-assert(d.upgradeCosts.feeder === 150, 'feeder one-time cost');
+assert(d.upgradeCosts.feeder === 6666, 'feeder one-time cost');
 
 const w = engine.defaultState();
 w.flags.working = true;

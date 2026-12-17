@@ -208,7 +208,7 @@ check('ensureState migrates legacy save with species but no stage', () => {
 
 check('skin purchase and equip', () => {
   const s = engine.defaultState();
-  s.coins = 5000;
+  s.coins = 10000;
   const buy = engine.buySkin(s, 'golden');
   assert(buy.ok === true, `buy failed: ${buy.message}`);
   assert(s.skinsOwned.includes('golden'), 'skin should be owned');
@@ -277,15 +277,18 @@ check('forced mythic roll unlocks cosmic skin + Chosen One achievement', () => {
   }
 });
 
-check('cosmic skin cannot be bought, only pulled', () => {
+check('cosmic skin is buyable at 300,000 gold', () => {
   const s = engine.defaultState();
-  s.coins = 99999;
+  s.coins = 299999;
   const res = engine.buySkin(s, 'cosmic');
-  assert(res.ok === false, 'buying cosmic should fail');
-  assert(!s.skinsOwned.includes('cosmic'), 'cosmic should not be owned');
+  assert(res.ok === false, 'buying cosmic without enough gold should fail');
+  assert(!s.skinsOwned.includes('cosmic'), 'cosmic should not be owned yet');
   const d = engine.derivedStats(s);
   const cosmic = d.skins.find((sk) => sk.id === 'cosmic');
-  assert(cosmic && cosmic.gachaOnly && !cosmic.owned, 'cosmic derived as gachaOnly');
+  assert(cosmic && !cosmic.gachaOnly && !cosmic.owned, 'cosmic derived as buyable, not gachaOnly');
+  s.coins = 300000;
+  const buy = engine.buySkin(s, 'cosmic');
+  assert(buy.ok && s.skinsOwned.includes('cosmic') && s.coins === 0, 'cosmic purchasable at 300,000 gold');
 });
 
 check('RPG unlocks gate battle/gear/path by days played', () => {
@@ -497,22 +500,24 @@ check('luck: LUK items boost daily reward and coin rate', () => {
   assert(d.rpg.items.bonus.luk === 6, `luk=6 exposed (${d.rpg.items.bonus.luk})`);
 });
 
-check('bag tab: gated at day 3, cosmetics equippable by slot', () => {
+check('bag tab: gated at day 3, equipment equippable by slot, cosmetics removed', () => {
   const s = engine.defaultState();
   s.pet.stage = 'adult';
   s.pet.species = 'tala';
   s.coins = 9999;
-  const blocked = engine.buyItem(s, 'cos_witch_hat');
+  const blocked = engine.buyItem(s, 'eq_kampilan_sword');
   assert(blocked.ok === false, 'blocked before day 3');
   s.playdays = { last: 't', count: 3 };
-  const ok = engine.buyItem(s, 'cos_witch_hat');
+  const ok = engine.buyItem(s, 'eq_kampilan_sword');
   assert(ok.ok === true, `after day 3=${ok.message}`);
-  const eq = engine.equipItem(s, 'cos_witch_hat');
-  assert(eq.ok === true, `equip cos=${eq.message}`);
-  assert(s.items.equipped.Head === 'cos_witch_hat', 'head slot filled');
+  const eq = engine.equipItem(s, 'eq_kampilan_sword');
+  assert(eq.ok === true, `equip eq=${eq.message}`);
+  assert(s.items.equipped.Weapon === 'eq_kampilan_sword', 'weapon slot filled');
+  assert(engine.buyItem(s, 'cos_witch_hat').ok === false, 'cosmetics removed from bag');
   const d = engine.derivedStats(s);
   const ms = d.rpg.unlocks.find((u) => u.id === 'items');
   assert(ms && ms.day === 3 && ms.unlocked, 'items unlock exposed at day 3');
+  assert(!d.rpg.items.shop.some((x) => x.kind === 'cosmetic'), 'no cosmetics in bag shop');
 });
 
 check('settings: defaults persist, setSettings clamps volumes and saves state', () => {
@@ -563,7 +568,7 @@ check('perk system: choosePerk applies coin/xp bonuses and clamps bad input', ()
   const ok = engine.choosePerk(s, 0);
   assert(ok.ok === true, `claim ok: ${ok.message}`);
   assert(s.perks.coins === 0.05, 'coins bonus stored');
-  const base = 0.5 * 1 * (1 + 0.05);
+  const base = 0.5 * 1 * (1 + 0.05) * (1 + 0.03);
   assert(Math.abs(engine.coinRate(s) - base) < 1e-9, `coinRate boosted (${engine.coinRate(s)})`);
   assert(Math.abs(engine.currentXpMul(s) - 1) < 1e-9, 'xp bonus not applied until chosen');
   s.pendingPerk = { at: 2, choices: [{ type: 'xp', rarity: 'epic', bonus: 0.15 }] };

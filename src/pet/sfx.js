@@ -1,8 +1,8 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JBSfx = api;
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
 
   let ctx = null;
@@ -12,11 +12,73 @@
   try {
     if (typeof localStorage !== 'undefined') {
       enabled = localStorage.getItem('juanbuddy-sfx') !== 'off';
-      const v = Number(localStorage.getItem('juanbuddy-sfx-vol') ?? NaN);
+      // NOTE: Number(null) === 0 (not NaN) — guard against it, or every fresh
+      // install silently boots with SFX volume 0
+      const raw = localStorage.getItem('juanbuddy-sfx-vol');
+      const v = raw === null || raw === '' ? NaN : Number(raw);
       if (!Number.isNaN(v) && v >= 0 && v <= 1) volume = v;
     }
   } catch (err) {
     enabled = true;
+  }
+
+  let SFX_BASE = '';
+  try {
+    const cs = (typeof document !== 'undefined' && document.currentScript) ? document.currentScript : null;
+    if (cs && cs.src && /^(https?|file):/i.test(cs.src) && cs.src.indexOf('blob:') !== 0) SFX_BASE = cs.src;
+  } catch (err) { SFX_BASE = ''; }
+
+  function pageRelativeFirst() {
+    try {
+      if (typeof root.location !== 'undefined' && /^(https?):/i.test(root.location.href)) return true;
+    } catch (err) { /* ignore */ }
+    return false;
+  }
+
+  function wavUrls(rel) {
+    const urls = [];
+    if (SFX_BASE) {
+      try { urls.push(new URL('../../assets/sfx/' + rel, SFX_BASE).href); } catch (err) { /* ignore */ }
+    }
+    urls.push('assets/sfx/' + rel);
+    return pageRelativeFirst() ? urls.slice().reverse() : urls;
+  }
+
+  const CRY_IDS = ['banog', 'bantay', 'bao', 'bara', 'chai', 'dragon', 'egg', 'gagak', 'gino', 'kala', 'linh', 'merli', 'misha', 'mochi', 'muning', 'raja', 'ran', 'rimau', 'tala'];
+  const CRY_FALLBACK = { nila: 'raja' };
+
+  function cryFor(speciesId) {
+    let id = String(speciesId || 'kala').replace(/_evo$/, '');
+    if (CRY_IDS.indexOf(id) === -1) id = CRY_FALLBACK[id] || 'kala';
+    return `wav_8bit/pet_cries/cry_${id}.wav`;
+  }
+
+  const wavCache = {};
+
+  function playWav(rel, vol) {
+    if (!enabled || typeof root.Audio !== 'function' || !rel) return false;
+    let rec = wavCache[rel];
+    if (!rec) {
+      rec = { audio: null, urls: wavUrls(rel), idx: 0 };
+      wavCache[rel] = rec;
+    }
+    try {
+      if (!rec.audio) {
+        rec.audio = new root.Audio();
+        rec.audio.preload = 'auto';
+        rec.audio.src = rec.urls[0];
+        rec.audio.onerror = () => {
+          rec.idx += 1;
+          if (rec.audio && rec.idx < rec.urls.length) rec.audio.src = rec.urls[rec.idx];
+        };
+      }
+      const v = Math.max(0, Math.min(1, (vol === undefined ? 0.5 : vol) * 1.4 * volume));
+      rec.audio.volume = v;
+      try { rec.audio.currentTime = 0; } catch (err) { /* ignore */ }
+      const q = rec.audio.play();
+      if (q && typeof q.catch === 'function') q.catch(() => { /* autoplay guard */ });
+      return true;
+    } catch (err) { return false; }
   }
 
   function isEnabled() {
@@ -152,6 +214,77 @@
       tone(200, dur, { type: 'sawtooth', vol: 0.07, slideTo: 1200 });
       shimmer(dur, 0.03);
     },
+    swing() {
+      tone(340, 0.14, { type: 'sawtooth', vol: 0.09, slideTo: 640 });
+      shimmer(0.12, 0.025);
+    },
+    hit() {
+      tone(150, 0.14, { type: 'square', vol: 0.13, slideTo: 70 });
+      noise(0.1, { vol: 0.08, filterFreq: 900 });
+    },
+    crit() {
+      tone(150, 0.18, { type: 'square', vol: 0.16, slideTo: 60 });
+      tone(1250, 0.16, { type: 'triangle', vol: 0.12, slideTo: 420 });
+      noise(0.14, { vol: 0.1, filterFreq: 1200 });
+    },
+    hurt() {
+      tone(230, 0.2, { type: 'triangle', vol: 0.12, slideTo: 130 });
+    },
+    heal() {
+      tone(660, 0.12, { type: 'sine', vol: 0.1 });
+      tone(880, 0.16, { type: 'sine', vol: 0.1, delay: 0.08 });
+      shimmer(0.3, 0.035);
+    },
+    skillCast() {
+      tone(240, 0.3, { type: 'sawtooth', vol: 0.09, slideTo: 980 });
+      shimmer(0.3, 0.04);
+    },
+    victory() {
+      const seq = [[523.25, 0], [523.25, 0.14], [523.25, 0.28], [659.25, 0.46], [783.99, 0.72]];
+      seq.forEach(([f, d], i) => tone(f, i >= 3 ? 0.5 : 0.13, { type: 'square', vol: 0.11, delay: d }));
+      tone(1046.5, 0.7, { type: 'triangle', vol: 0.1, delay: 0.98 });
+      tone(1568, 0.7, { type: 'triangle', vol: 0.07, delay: 0.98 });
+      shimmer(0.8, 0.04);
+    },
+    defeat() {
+      tone(392, 0.28, { type: 'triangle', vol: 0.11 });
+      tone(349.23, 0.28, { type: 'triangle', vol: 0.11, delay: 0.3 });
+      tone(329.63, 0.28, { type: 'triangle', vol: 0.11, delay: 0.6 });
+      tone(246.94, 0.7, { type: 'triangle', vol: 0.12, delay: 0.9 });
+      tone(155, 0.9, { type: 'sine', vol: 0.1, slideTo: 82, delay: 0.9 });
+    },
+    portal() {
+      tone(200, 0.35, { type: 'sine', vol: 0.1, slideTo: 1400 });
+      shimmer(0.35, 0.04);
+      tone(880, 0.2, { type: 'triangle', vol: 0.08, delay: 0.15 });
+    },
+    ready() {
+      tone(784, 0.12, { type: 'triangle', vol: 0.1 });
+      tone(1175, 0.2, { type: 'triangle', vol: 0.1, delay: 0.1 });
+    },
+    hatch() {
+      noise(0.09, { vol: 0.12, filterFreq: 1600 });
+      tone(880, 0.12, { type: 'triangle', vol: 0.11, delay: 0.12 });
+      tone(1175, 0.18, { type: 'triangle', vol: 0.11, delay: 0.24 });
+      shimmer(0.3, 0.03);
+    },
+    evolve() {
+      tone(392, 0.5, { type: 'sawtooth', vol: 0.08, slideTo: 1568 });
+      shimmer(0.6, 0.05);
+      tone(1046.5, 0.4, { type: 'triangle', vol: 0.1, delay: 0.5 });
+      tone(1318.5, 0.5, { type: 'triangle', vol: 0.09, delay: 0.62 });
+    },
+    levelup() {
+      tone(523.25, 0.1, { type: 'square', vol: 0.1 });
+      tone(659.25, 0.1, { type: 'square', vol: 0.1, delay: 0.09 });
+      tone(783.99, 0.1, { type: 'square', vol: 0.1, delay: 0.18 });
+      tone(1046.5, 0.24, { type: 'triangle', vol: 0.12, delay: 0.27 });
+    },
+    death() {
+      tone(392, 0.3, { type: 'triangle', vol: 0.11, slideTo: 300 });
+      tone(311.13, 0.4, { type: 'triangle', vol: 0.1, delay: 0.3, slideTo: 220 });
+      tone(155.56, 0.8, { type: 'sine', vol: 0.1, delay: 0.7, slideTo: 98 });
+    },
     gachaChord(freqs, dur, delay) {
       freqs.forEach((f, i) => tone(f, dur, { type: 'triangle', vol: 0.12, delay: delay + i * 0.05 }));
       shimmer(dur + 0.3, 0.045);
@@ -244,10 +377,12 @@
     bao() { tone(390, 0.16, { type: 'square', vol: 0.11, slideTo: 300 }); tone(390, 0.16, { type: 'square', vol: 0.11, delay: 0.2, slideTo: 300 }); tone(330, 0.2, { type: 'square', vol: 0.1, delay: 0.42, slideTo: 280 }); },
   };
 
+  const VOICE_ALIASES = { pusa: 'muning', agila: 'banog', uwak: 'gagak', ahas: 'ran' };
+
   function petVoice(species) {
     if (!enabled) return;
     try {
-      const fn = PET_VOICES[species] || PET_VOICES.bantay;
+      const fn = PET_VOICES[VOICE_ALIASES[species] || species] || PET_VOICES.bantay;
       fn();
     } catch (err) { /* audio unavailable */ }
   }
@@ -328,5 +463,5 @@
 
   function getRain() { return rain ? rain.mode : 'off'; }
 
-  return { play, playGacha, isEnabled, setEnabled, setVolume, getVolume, setRain, getRain, petVoice, PET_VOICES };
+  return { play, playGacha, playWav, cryFor, isEnabled, setEnabled, setVolume, getVolume, setRain, getRain, petVoice, PET_VOICES };
 });
