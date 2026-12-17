@@ -4206,7 +4206,7 @@ let stageLoopErrors = 0;
   const stageNow = performance.now();
   // When the stage canvas is hidden (battle arena, feature panels open, tab in
   // background) skip all drawing + walk-step work — phones waste real battery
-  // repainting a canvas nobody can see. The reaper tick below must keep running.
+  // repainting a canvas nobody can see.
   const stageVisible = !document.hidden && petStageCanvas && petStageCanvas.offsetParent !== null;
   if (stageVisible) {
   drawStagePet(stageNow);
@@ -4235,12 +4235,6 @@ let stageLoopErrors = 0;
   }
   eatPrevState = nowState;
   } // end stageVisible
-  // Juan Bungo Reaper event (secret hazard boss): trigger watcher + overlays
-  if (window.JuanBungoReaper) {
-    try {
-      window.JuanBungoReaper.tick(stageNow, latest, { x: petWalk.x, y: petWalk.y });
-    } catch (err) { /* reaper must never break the stage loop */ }
-  }
   } catch (err) {
     stageLoopErrors += 1;
     if (stageLoopErrors <= 5) console.error('[Juan Buddy] stage loop error:', err && err.message);
@@ -4264,18 +4258,6 @@ let stageLoopErrors = 0;
   applyStageDpr();
   window.addEventListener('resize', applyStageDpr);
 })();
-
-// Juan Bungo Reaper event: init overlay + reap→full-reset hook (returns to Title)
-if (window.JuanBungoReaper) {
-  window.JuanBungoReaper.init({
-    canvas: petStageCanvas,
-    onReapReset: async () => {
-      try { await act('reaperReset'); } catch (err) { /* ignore */ }
-      try { localStorage.removeItem(SCENE_STORAGE_KEY); } catch (err) { /* ignore */ }
-      window.location.reload();
-    },
-  });
-}
 
 const achCards = {};
 let achvPage = 0;

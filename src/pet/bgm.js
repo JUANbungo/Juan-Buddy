@@ -298,9 +298,6 @@
       ambientBeforeCombat = mp3Role;
       try { mp3Audio.pause(); } catch (err) { /* ignore */ }
     }
-    // battle during the reaper event: duck Lurching Doom (paused, not stopped,
-    // so stopCombatMusic can resume it)
-    if (reaperAudio && !reaperAudio.paused) { try { reaperAudio.pause(); } catch (err) { /* ignore */ } }
     if (!combatAudio) {
       const urls = assetUrls(COMBAT_FILE);
       try {
@@ -350,123 +347,12 @@
         if (combatAudio === audio) combatAudio = null;
         const role = ambientBeforeCombat;
         ambientBeforeCombat = null;
-        if (reaperWantsMusic()) {
-          // battle happened during the reaper event — bring Lurching Doom back
-          try { playReaperMusic(); } catch (err) { /* ignore */ }
-        } else if (role && enabled && combatWanted === false) play(role);
+        if (role && enabled && combatWanted === false) play(role);
       }
     }, 100);
   }
 
   function mp3Supported() { return typeof root.Audio === 'function'; }
-
-  // ===== Reaper event BGM (Juan Bungo) — 'Lurching Doom' with smooth fades =====
-  const REAPER_FILES = ['audio/Lurching Doom.mp3', 'bgm/mp3/Lurching Doom.mp3'];
-  let reaperAudio = null;
-  let reaperRamp = null;
-  let reaperTargetVol = 0;
-  let ambientBeforeReaper = null;
-
-  function stopReaperRamp() {
-    if (reaperRamp) { clearInterval(reaperRamp); reaperRamp = null; }
-  }
-
-  function playReaperMusic() {
-    if (!mp3Supported()) return false;
-    hookGestureRecovery();
-    if (mp3Audio && !mp3Audio.paused) {
-      ambientBeforeReaper = mp3Role;
-      try { mp3Audio.pause(); } catch (err) { /* ignore */ }
-    }
-    if (!reaperAudio) {
-      const urls = [];
-      for (const rel of REAPER_FILES) {
-        for (const u of assetUrls(rel)) urls.push(u);
-      }
-      reaperAudio = new root.Audio();
-      reaperAudio.loop = true;
-      reaperAudio.volume = 0;
-      let u = 0;
-      reaperAudio.src = urls[0];
-      reaperAudio.onerror = () => {
-        u += 1;
-        if (reaperAudio && u < urls.length) {
-          reaperAudio.src = urls[u];
-          const r = reaperAudio.play();
-          if (r && r.catch) r.catch(() => {});
-          return;
-        }
-        reaperAudio = null; // missing file: stay silent, never freeze the game
-      };
-    }
-    const q = reaperAudio.play();
-    if (q && typeof q.catch === 'function') q.catch(() => { /* autoplay guard */ });
-    stopReaperRamp();
-    reaperTargetVol = mp3Volume();
-    // fade-in: +target/25 every 100ms = 2.5s smooth ramp (reads reaperTargetVol
-    // live so a mid-fade volume-slider change takes effect instead of being
-    // overwritten by the stale target)
-    reaperRamp = setInterval(() => {
-      if (!reaperAudio) { stopReaperRamp(); return; }
-      const target = reaperTargetVol;
-      let v = Number(reaperAudio.volume) || 0;
-      v = Math.min(target, v + target / 25);
-      try { reaperAudio.volume = v; } catch (err) { stopReaperRamp(); return; }
-      if (v >= target) stopReaperRamp();
-    }, 100);
-    return true;
-  }
-
-  // True while Juan Bungo is on screen (arrive/active) — Lurching Doom should
-  // be the only BGM in those phases. Exposed by the reaper module.
-  function reaperWantsMusic() {
-    return !!(root.JuanBungoReaper && typeof root.JuanBungoReaper.wantsMusic === 'function' && root.JuanBungoReaper.wantsMusic());
-  }
-
-  function stopReaperMusic(immediate) {
-    if (!reaperAudio) {
-      restoreAmbientAfterReaper();
-      return;
-    }
-    stopReaperRamp();
-    const audio = reaperAudio;
-    if (immediate) {
-      try { audio.pause(); } catch (err) { /* ignore */ }
-      try { audio.currentTime = 0; } catch (err) { /* ignore */ }
-      reaperAudio = null;
-      // keep ambientBeforeReaper if Juan Bungo is still on screen — the Music
-      // toggle is just muting, the reaper is NOT gone, so the saved ambient
-      // role must survive until the real banish/reset restores it
-      if (!reaperWantsMusic()) restoreAmbientAfterReaper();
-      return;
-    }
-    // fade-out step based on the LOUDER of current volume and the music slider
-    // (never 0) so the fade always finishes — a 0-volume slider used to leave
-    // the track looping forever because the ramp subtracted 0 each tick
-    const step = Math.max(0.03, mp3Volume() / 20, Number(audio.volume) / 20);
-    // fade-out: 20 steps × 100ms = 2.0s smooth ramp, then pause + reset
-    reaperRamp = setInterval(() => {
-      let v = Number(audio.volume) || 0;
-      v = Math.max(0, v - step);
-      try { audio.volume = v; } catch (err) { v = 0; }
-      if (v <= 0) {
-        stopReaperRamp();
-        try { audio.pause(); } catch (err) { /* ignore */ }
-        try { audio.currentTime = 0; } catch (err) { /* ignore */ }
-        if (reaperAudio === audio) reaperAudio = null;
-        restoreAmbientAfterReaper();
-      }
-    }, 100);
-  }
-
-  function restoreAmbientAfterReaper() {
-    const role = ambientBeforeReaper;
-    ambientBeforeReaper = null;
-    if (role && enabled && !reaperWantsMusic() && !combatWanted) {
-      try { play(role); } catch (err) { /* ignore */ }
-    }
-  }
-
 
   function pickSong() {
     let idx = Math.floor(Math.random() * MP3_SONGS.length);
@@ -544,14 +430,10 @@
     const def = TRACKS[name];
     if (!def || !enabled) return Promise.resolve(false);
     if (combatWanted) return Promise.resolve(true);
-    // Juan Bungo owns the speakers: while the reaper is on screen, ignore
-    // ambient restarts (the dashboard's 10s ensureBgm loop used to layer the
-    // normal BGM on top of Lurching Doom). Combat tracks may still take over.
-    if (reaperWantsMusic() && !COMBAT_ROLES.includes(name)) return Promise.resolve(true);
     hookGestureRecovery();
     if (mp3Supported() && !mp3Broken) {
       if (mp3Role === name && mp3Audio) {
-        // same track requested — if it was paused (reaper/combat ducked it),
+        // same track requested — if it was paused (combat ducked it),
         // resume it instead of assuming it is already audible
         if (mp3Audio.paused) {
           const q = mp3Audio.play();
@@ -610,10 +492,6 @@
     try { localStorage.setItem('juanbuddy-bgm-vol', String(volume)); } catch (err) { /* ignore */ }
     if (master && ctx) master.gain.value = volume * 0.5;
     if (mp3Audio) { try { mp3Audio.volume = mp3Volume(); } catch (err) { /* ignore */ } }
-    if (reaperAudio) {
-      reaperTargetVol = mp3Volume();
-      try { reaperAudio.volume = mp3Volume(); } catch (err) { /* ignore */ }
-    }
   }
 
   // Some browsers (iOS Safari, Chrome with strict media engagement) block
@@ -635,11 +513,6 @@
         const q = mp3Audio.play();
         if (q && typeof q.catch === 'function') q.catch(() => { /* still blocked; wait for next gesture */ });
       }
-      // Lurching Doom can also be blocked by the autoplay guard — resume it too
-      if (reaperAudio && reaperAudio.paused && reaperWantsMusic()) {
-        const rq = reaperAudio.play();
-        if (rq && typeof rq.catch === 'function') rq.catch(() => { /* wait for next gesture */ });
-      }
     };
     ['pointerdown', 'keydown', 'touchend'].forEach((ev) => document.addEventListener(ev, kick, { passive: true }));
   }
@@ -650,11 +523,6 @@
     if (!enabled) {
       stopCombatMusic();
       stop();
-      // Lurching Doom must obey the Music toggle too — silence it immediately
-      stopReaperMusic(true);
-    } else if (reaperWantsMusic()) {
-      // reaper still on screen: Lurching Doom is the BGM, not the ambient track
-      playReaperMusic();
     }
   }
 
@@ -669,8 +537,6 @@
     stop,
     playCombatMusic,
     stopCombatMusic,
-    playReaperMusic,
-    stopReaperMusic,
     ambientForHour,
     setVolume,
     getVolume,
