@@ -42,6 +42,7 @@
   "build": {
     "appId": "com.juanbungo.juanbuddy",
     "productName": "Juan Buddy",
+    "npmRebuild": false,
     "files": [
       "main.js",
       "preload.js",
