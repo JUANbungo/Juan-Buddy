@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'juanbuddy-v5';
+const CACHE = 'juanbuddy-v6';
 const ASSETS = [
   './',
   './index.html',

@@ -117,5 +117,14 @@ check('sheet frame loader is inert in Node and gif preview paths are stable', ()
   assert.strictEqual(sprites.petSheetGif('ghost', 'idle'), null);
 });
 
+check('idle GIF previews exist for every pet sheet', () => {
+  const fs = require('fs');
+  const path = require('path');
+  for (const pid of Object.keys(sprites.PET_SHEET_ANIMS)) {
+    const file = path.join(__dirname, '..', 'assets', 'pets', 'sprites', pid, `${pid}_idle.gif`);
+    assert.ok(fs.existsSync(file), `missing idle GIF ${pid}`);
+  }
+});
+
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

@@ -103,5 +103,27 @@ console.log('phase 1 path and adapter wiring');
   assert(mobileHtml.includes('storage/saveAdapter.js'), 'mobile must load the save adapter');
 }
 
+console.log('visual cleanup regressions');
+{
+  const dash = fs.readFileSync(path.join(root, 'src', 'dashboard', 'dashboard.js'), 'utf8');
+  const picker = dash.slice(dash.indexOf('function renderBuddyPicker'), dash.indexOf('let buddyPreviewRaf'));
+  const modal = dash.slice(dash.indexOf('function openBuddyPreview'), dash.indexOf('const BRAND_FACE_PAW'));
+  assert(!picker.includes('ensurePetSprites'), 'Buddy tiles must not use donor procedural sprites');
+  assert(!modal.includes('ensurePetSprites'), 'Buddy modal must not use donor procedural sprites');
+  assert(dash.includes('mood.bubbleLabel'), 'mood bubble must use plain-text labels');
+  assert(!dash.includes('mood.emoji'), 'mood bubble and chip must not render emoji');
+  assert(dash.includes('return tickerText('), 'HUD speech ticker must strip emoji');
+  const dashboardHtml = fs.readFileSync(path.join(root, 'src', 'dashboard', 'index.html'), 'utf8');
+  assert(!dashboardHtml.includes('&#10024; Ready for a cozy day!'), 'HUD ticker initial text must be plain text');
+  assert(dash.includes('petSwimActive = false;\n  if (activeAct'), 'swim state must reset before each scene draw');
+  assert(!dash.includes('shadowCx'), 'pet ground shadow must stay removed');
+
+  const mobile = fs.readFileSync(path.join(root, 'mobile', 'app.js'), 'utf8');
+  const mobilePicker = mobile.slice(mobile.indexOf('function renderBuddies'), mobile.indexOf('function render(d)'));
+  assert(!mobilePicker.includes('ensurePetSprites(p.id)'), 'mobile Buddy tiles must not use procedural donor sprites');
+  assert(mobile.includes('MOBILE_PREVIEW_ALIASES'), 'mobile preview aliases must resolve to their own GIFs');
+  assert(!mobile.includes('petCtx.ellipse(120, 214'), 'mobile pet ground shadow must stay removed');
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

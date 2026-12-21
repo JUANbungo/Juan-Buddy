@@ -413,7 +413,7 @@ function render(snapshot) {
     const mood = petMoodNow(s);
     const chipMood = mood && mood.label ? mood : null;
     if (chipMood) {
-      moodChip.textContent = mood.emoji + ' ' + tr(chipMood.label);
+      moodChip.textContent = tr(chipMood.label);
       moodChip.classList.remove('hidden');
     } else {
       moodChip.classList.add('hidden');
@@ -778,6 +778,38 @@ function renderActivities(s, d) {
   }
 }
 
+function paintBuddyPreviewPlaceholder(g, p, width, height) {
+  g.clearRect(0, 0, width, height);
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = 'rgba(90, 75, 55, 0.12)';
+  g.fillRect(0, 0, width, height);
+  g.fillStyle = '#7a6850';
+  g.font = `bold ${Math.max(10, Math.round(width * 0.42))}px sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(p.name || '?').charAt(0), width / 2, height / 2);
+}
+
+function buddyPreviewPlaceholder(p, size = 32) {
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  paintBuddyPreviewPlaceholder(cv.getContext('2d'), p, size, size);
+  return cv;
+}
+
+const buddyPreviewGifCache = {};
+function buddyPreviewGif(p) {
+  const src = PET_PREVIEW_PNG[p.id];
+  if (!src) return null;
+  if (!buddyPreviewGifCache[p.id]) {
+    const img = new Image();
+    img.src = src;
+    buddyPreviewGifCache[p.id] = img;
+  }
+  return buddyPreviewGifCache[p.id];
+}
+
 let buddyTilesBuilt = false;
 
 function renderBuddyPicker(s) {
@@ -795,36 +827,18 @@ function renderBuddyPicker(s) {
       }
       if (s.pet.species === p.id) tile.classList.add('selected');
       else if (s.pet.stage === 'egg') tile.classList.add('mystery');
-      const animInfo = PET_PREVIEW_PNG[p.id] ? { src: PET_PREVIEW_PNG[p.id] } : null;
       let vis;
-      if (animInfo) {
+      if (PET_PREVIEW_PNG[p.id]) {
         vis = document.createElement('img');
         vis.className = 'pixelated';
         vis.draggable = false;
         vis.alt = p.name;
-        vis.src = animInfo.src;
+        vis.src = PET_PREVIEW_PNG[p.id];
         vis.addEventListener('error', () => {
-          const cv = document.createElement('canvas');
-          cv.width = 32;
-          cv.height = 32;
-          try {
-            const bank = sprites.ensurePetSprites(p.id);
-            const cctx = cv.getContext('2d');
-            cctx.imageSmoothingEnabled = false;
-            cctx.drawImage(bank.IDLE[0], 0, 0, 32, 32);
-          } catch (err) { /* preview only */ }
-          vis.replaceWith(cv);
-        });
+          vis.replaceWith(buddyPreviewPlaceholder(p));
+        }, { once: true });
       } else {
-        vis = document.createElement('canvas');
-        vis.width = 32;
-        vis.height = 32;
-        try {
-          const bank = sprites.ensurePetSprites(p.id);
-          const cctx = vis.getContext('2d');
-          cctx.imageSmoothingEnabled = false;
-          cctx.drawImage(bank.IDLE[0], 0, 0, 32, 32);
-        } catch (err) { /* preview only */ }
+        vis = buddyPreviewPlaceholder(p);
       }
       const name = document.createElement('span');
       name.className = 'b-name';
@@ -928,13 +942,26 @@ function openBuddyPreview(p) {
 
   function drawFallbackFrame() {
     if (drewFallback) return;
-    try {
-      const bank = sprites.ensurePetSprites(p.id);
-      const src = bank[curAnim.toUpperCase()] || bank.IDLE;
+    drewFallback = true;
+    const img = buddyPreviewGif(p);
+    const drawPlaceholder = () => {
+      if (canvas.isConnected && !frames) paintBuddyPreviewPlaceholder(ctx, p, canvas.width, canvas.height);
+    };
+    if (!img) {
+      drawPlaceholder();
+      return;
+    }
+    const drawGif = () => {
+      if (!canvas.isConnected || frames) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(src[0], 0, 0, canvas.width, canvas.height);
-      drewFallback = true;
-    } catch (err) { /* preview only */ }
+      if (img.complete && img.naturalWidth > 0) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      else paintBuddyPreviewPlaceholder(ctx, p, canvas.width, canvas.height);
+    };
+    if (img.complete) drawGif();
+    else {
+      img.addEventListener('load', drawGif, { once: true });
+      img.addEventListener('error', drawPlaceholder, { once: true });
+    }
   }
 
   function loop(ts) {
@@ -1606,12 +1633,12 @@ function petMoodNow(s) {
   const t = Date.now();
   const m = s.meters || {};
   if (s.flags && s.flags.sleeping) return null;
-  if (s.effects && s.effects.eatUntil > t) return { id: 'eating', emoji: '\u{1F60B}' };
-  if (s.effects && s.effects.happyUntil > t) return { id: 'happy', emoji: '\u{1F496}' };
-  if (m.hunger <= 10 || m.energy <= 10 || m.happiness <= 10) return { id: 'critical', emoji: '\u{1F62D}', label: 'Needs care NOW!' };
-  if (m.hunger < 25) return { id: 'hungry', emoji: '\u{1F377}', label: 'Hungry' };
-  if (m.energy < 25) return { id: 'tired', emoji: '\u{1F634}', label: 'Tired' };
-  if (m.happiness < 25) return { id: 'sad', emoji: '\u{1F622}', label: 'Sad' };
+  if (s.effects && s.effects.eatUntil > t) return { id: 'eating', label: 'Eating', bubbleLabel: 'Yum!' };
+  if (s.effects && s.effects.happyUntil > t) return { id: 'happy', label: 'Happy', bubbleLabel: 'Yay!' };
+  if (m.hunger <= 10 || m.energy <= 10 || m.happiness <= 10) return { id: 'critical', label: 'Needs care NOW!', bubbleLabel: 'Care!' };
+  if (m.hunger < 25) return { id: 'hungry', label: 'Hungry', bubbleLabel: 'Hungry' };
+  if (m.energy < 25) return { id: 'tired', label: 'Tired', bubbleLabel: 'Tired' };
+  if (m.happiness < 25) return { id: 'sad', label: 'Sad', bubbleLabel: 'Sad' };
   return null;
 }
 
@@ -1684,13 +1711,6 @@ function drawWeatherFx(id, now) {
 function drawGrave() {
   const gx = STAGE_CX;
   const base = STAGE_GROUND;
-  stageCtx.save();
-  stageCtx.globalAlpha = 0.22;
-  stageCtx.fillStyle = '#000';
-  stageCtx.beginPath();
-  stageCtx.ellipse(gx, base + 3, 42, 8, 0, 0, Math.PI * 2);
-  stageCtx.fill();
-  stageCtx.restore();
   stageCtx.save();
   stageCtx.fillStyle = '#8b93a8';
   stageCtx.strokeStyle = '#4a5164';
@@ -2154,6 +2174,7 @@ function drawWaste(now, list) {
   stageCtx.font = '16px sans-serif';
   stageCtx.textAlign = 'center';
   for (const w of list) {
+    if (!engine.POO_ENABLED && w.kind === 'poop') continue;
     const wob = Math.sin(now / 400 + w.x) * 2;
     if (w.kind === 'poop') {
       const f = Math.floor(now / 420 + w.x) % 4;
@@ -3391,10 +3412,6 @@ function drawBattleFx(now) {
     stageCtx.restore();
   }
 
-  stageCtx.fillStyle = 'rgba(0,0,0,0.22)';
-  stageCtx.beginPath();
-  stageCtx.ellipse(mx + recoil, my + 4, 26, 7, 0, 0, Math.PI * 2);
-  stageCtx.fill();
   const mxr = mx + recoil;
   if (monImg) {
     const msize = Math.round(84 + bob);
@@ -3482,14 +3499,16 @@ function drawMoodBubble(now) {
   const mood = petMoodNow(s);
   if (!mood || !petDrawInfo) return;
   const size = Math.max(26, Math.min(40, petDrawInfo.contentH * 0.42));
+  const label = mood.bubbleLabel || mood.label || '';
+  const bubbleW = Math.max(size, Math.min(size * 2.4, label.length * size * 0.22 + 12));
   const bob = Math.sin(now / 320) * 2.5;
-  const bx = petDrawInfo.cx + (petDrawInfo.dir || 1) * size * 0.9 - size / 2;
+  const bx = petDrawInfo.cx + (petDrawInfo.dir || 1) * size * 0.9 - bubbleW / 2;
   const by = petDrawInfo.topY - size * 0.85 + bob;
   const g = stageCtx;
   g.save();
   g.globalAlpha = 0.94;
   g.fillStyle = '#ffffff';
-  roundRectPath(g, bx, by, size, size, size * 0.32);
+  roundRectPath(g, bx, by, bubbleW, size, size * 0.32);
   g.fill();
   g.strokeStyle = 'rgba(35, 25, 15, 0.55)';
   g.lineWidth = 2;
@@ -3508,10 +3527,10 @@ function drawMoodBubble(now) {
   g.lineTo(tx + 1, ty + 7);
   g.lineTo(tx + 5, ty - 2);
   g.stroke();
-  g.font = Math.round(size * 0.62) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  g.font = `bold ${Math.max(10, Math.round(size * 0.28))}px sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(mood.emoji, bx + size / 2, by + size / 2 + 1);
+  g.fillText(label, bx + bubbleW / 2, by + size / 2 + 1);
   g.restore();
 }
 
@@ -3542,6 +3561,7 @@ function drawStagePet(now) {
   const activeAct = pre && pre.activities ? pre.activities.find((a) => a.active) : null;
   const activePhase = pre && pre.phase ? pre.phase.id : 'day';
   const activeWeather = pre && pre.weather ? pre.weather.id : 'clear';
+  petSwimActive = false;
   if (activeAct && activeAct.outdoor) {
     drawPark(now, activePhase, activeAct.outdoor);
   } else if (stageScene === 'farm') {
@@ -3587,7 +3607,6 @@ function drawStagePet(now) {
 
   const st = petWalk.moving ? 'WALK' : st0;
   const stageScale = d.stage ? d.stage.scale : 1;
-  const depthF = (petWalk.y - WALK_Y_MIN) / (WALK_Y_MAX - WALK_Y_MIN);
   const evoShrink = s.pet.evolved ? 0.8 : 1;
   const boxSize = Math.round(264 * stageScale * evoShrink);
   petDraw = { cx: petWalk.x, gy: petWalk.y, size: boxSize, dir: petWalk.dir };
@@ -3598,23 +3617,6 @@ function drawStagePet(now) {
   }
   // keep petDrawInfo from the previous frame — the back-layer cosmetics pass
   // renders before this frame's sprite is measured (1-frame staleness is invisible)
-
-  let shadowCx = petWalk.x;
-  let shadowRx = Math.max(10, Math.min(boxSize * 0.24, 38));
-  if (petDrawInfo && typeof petDrawInfo.contentL === 'number' && !(latest && latest.state && latest.state.pet && latest.state.pet.stage === 'egg')) {
-    const cc = (petDrawInfo.contentL + petDrawInfo.contentR) / 2;
-    shadowCx = petWalk.x + petWalk.dir * (cc - 0.5) * boxSize;
-    shadowRx = Math.max(10, Math.min(boxSize * 0.2, ((petDrawInfo.contentR - petDrawInfo.contentL) * boxSize) / 2));
-  }
-  if (!petSwimActive) {
-    stageCtx.save();
-    stageCtx.globalAlpha = 0.2;
-    stageCtx.fillStyle = '#000';
-    stageCtx.beginPath();
-    stageCtx.ellipse(shadowCx, petWalk.y + 4, shadowRx, 7 + 2 * depthF, 0, 0, Math.PI * 2);
-    stageCtx.fill();
-    stageCtx.restore();
-  }
 
   if (latest && !latest.state.dead && petWalk.target !== null) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 170);
@@ -3930,13 +3932,6 @@ function spawnImgFx(file, x, y, opts) {
 function eggToCtx(g, now, prog) {
   const shake = prog > 0.6 ? Math.sin(now / 55) * 4 * prog : 0;
   const cy = 250;
-  g.save();
-  g.globalAlpha = 0.22;
-  g.fillStyle = '#000';
-  g.beginPath();
-  g.ellipse(STAGE_CX + shake, STAGE_GROUND + 3, 30, 7, 0, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
   g.save();
   g.translate(STAGE_CX + shake, cy);
   g.fillStyle = '#f5eede';
@@ -5001,6 +4996,13 @@ on('pet-shop','click', (e) => {
 var questsPopOpen = false;
 let tickerStarted = false;
 
+function tickerText(text) {
+  return String(text)
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function tickerLine() {
   const l = latest;
   if (!l || !l.derived) return null;
@@ -5029,7 +5031,7 @@ function tickerLine() {
       d.daily && d.daily.streak >= 3 ? `\u{1F525} Streak day ${d.daily.streak} \u2014 keep it growing!` : '\u{1F331} Fresh leaves, fresh vibes!'
     );
   }
-  return opts[Math.floor(Math.random() * opts.length)];
+  return tickerText(opts[Math.floor(Math.random() * opts.length)]);
 }
 
 function startTicker() {

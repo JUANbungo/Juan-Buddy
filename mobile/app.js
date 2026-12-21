@@ -267,13 +267,6 @@ let currentSpecies = null;
 function drawMobileEgg(now) {
   const prog = Math.max(0.04, Math.min(1, (state.pet.xp || 0) / 14));
   const shake = prog > 0.6 ? Math.sin(now / 55) * 3 * prog : 0;
-  petCtx.save();
-  petCtx.globalAlpha = 0.22;
-  petCtx.fillStyle = '#000';
-  petCtx.beginPath();
-  petCtx.ellipse(120 + shake, 218, 26, 7, 0, 0, Math.PI * 2);
-  petCtx.fill();
-  petCtx.restore();
   const eggOk = !eggImg.bad && eggImg.complete && eggImg.naturalWidth > 0;
   if (eggOk) {
     const eggH = 88;
@@ -307,13 +300,6 @@ function drawMobileEgg(now) {
 }
 
 function drawMobileGrave() {
-  petCtx.save();
-  petCtx.globalAlpha = 0.22;
-  petCtx.fillStyle = '#000';
-  petCtx.beginPath();
-  petCtx.ellipse(120, 217, 36, 7, 0, 0, Math.PI * 2);
-  petCtx.fill();
-  petCtx.restore();
   petCtx.fillStyle = '#8b93a8';
   petCtx.strokeStyle = '#4a5164';
   petCtx.lineWidth = 3;
@@ -341,6 +327,7 @@ function drawPet(now) {
 
   if (state.waste && state.waste.length) {
     for (const w of state.waste) {
+      if (!engine.POO_ENABLED && w.kind === 'poop') continue;
       const wx = Math.round(30 + (w.x - 60) * 0.45);
       const wy = Math.round(194 + (w.y - 240) * 0.25);
       if (w.kind === 'poop') {
@@ -362,14 +349,6 @@ function drawPet(now) {
     drawMobileEgg(now);
     return;
   }
-
-  petCtx.save();
-  petCtx.globalAlpha = 0.22;
-  petCtx.fillStyle = '#000';
-  petCtx.beginPath();
-  petCtx.ellipse(120, 214, 56, 9, 0, 0, Math.PI * 2);
-  petCtx.fill();
-  petCtx.restore();
 
   for (let i = particles.length - 1; i >= 0; i -= 1) {
     const p = particles[i];
@@ -574,6 +553,35 @@ function renderActivities(d) {
   }
 }
 
+const MOBILE_PREVIEW_ALIASES = { pusa: 'muning', agila: 'banog', uwak: 'gagak', ahas: 'ran' };
+
+function mobileBuddyPreview(p) {
+  const cv = document.createElement('canvas');
+  cv.width = 32;
+  cv.height = 32;
+  const cctx = cv.getContext('2d');
+  cctx.imageSmoothingEnabled = false;
+  const placeholder = () => {
+    cctx.clearRect(0, 0, 32, 32);
+    cctx.fillStyle = 'rgba(90, 75, 55, 0.12)';
+    cctx.fillRect(0, 0, 32, 32);
+    cctx.fillStyle = '#7a6850';
+    cctx.font = 'bold 14px sans-serif';
+    cctx.textAlign = 'center';
+    cctx.textBaseline = 'middle';
+    cctx.fillText(String(p.name || '?').charAt(0), 16, 16);
+  };
+  placeholder();
+  const pid = MOBILE_PREVIEW_ALIASES[p.id] || p.id;
+  const img = new Image();
+  img.onload = () => {
+    cctx.clearRect(0, 0, 32, 32);
+    cctx.drawImage(img, 0, 0, 32, 32);
+  };
+  img.src = `../assets/pets/sprites/${pid}/${pid}_idle.gif`;
+  return cv;
+}
+
 const buddyTiles = {};
 let buddiesBuilt = false;
 
@@ -591,14 +599,7 @@ function renderBuddies() {
         tile.classList.add('locked');
         tile.setAttribute('aria-disabled', 'true');
       }
-      const cv = document.createElement('canvas');
-      cv.width = 32; cv.height = 32;
-      try {
-        const cctx = cv.getContext('2d');
-        cctx.imageSmoothingEnabled = false;
-        cctx.drawImage(sprites.ensurePetSprites(p.id).IDLE[0], 0, 0, 32, 32);
-        tile.appendChild(cv);
-      } catch (err) { /* skip preview */ }
+      tile.appendChild(mobileBuddyPreview(p));
       const name = document.createElement('span');
       name.className = 'b-name';
       name.textContent = p.name;

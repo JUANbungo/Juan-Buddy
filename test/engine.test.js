@@ -235,6 +235,11 @@ for (const id of ['nila', 'banog', 'banog_evo', 'muning', 'ran', 'ran_evo']) {
 assert(engine.isPetLocked('pusa'), 'legacy Muning alias should be locked');
 assert(!engine.isPetLocked('muning_evo'), 'Muning Evo should remain unchanged');
 const mobileEngine = require('../mobile/engine');
+assert(engine.POO_ENABLED === false, 'desktop poo is temporarily disabled');
+assert(mobileEngine.POO_ENABLED === false, 'mobile poo is temporarily disabled');
+const mobileWasteState = mobileEngine.defaultState();
+mobileWasteState.waste.push({ kind: 'poop', x: 60, y: 240, at: Date.now() });
+assert(mobileEngine.derivedStats(mobileWasteState).waste.every((w) => w.kind !== 'poop'), 'mobile saved poo is converted');
 for (const id of ['nila', 'pusa', 'agila', 'ahas']) {
   assert(mobileEngine.isPetLocked(id), `mobile ${id} should be locked`);
 }

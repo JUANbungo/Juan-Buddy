@@ -390,21 +390,23 @@ check('work path boosts coin rate, battle path boosts combat', () => {
   assert(workRate > engine.coinRate({ ...s, path: null }), 'work path earns more');
 });
 
-check('waste spawns, hurts mood, and can be cleaned', () => {
+check('poo is disabled while waste cleanup remains available', () => {
   const s = engine.defaultState();
   s.pet.stage = 'adult';
   s.pet.species = 'kala';
   s.pet.level = 12;
   s.waste = [];
   engine.spawnWaste(s);
-  engine.spawnWaste(s);
-  assert(s.waste.length === 2, 'two waste piles');
-  const d = engine.derivedStats(s);
-  assert(d.waste.length === 2, 'waste exposed in derived');
+  assert(s.waste.length === 1 && s.waste[0].kind === 'pee', 'new waste is pee only');
+  s.waste.push({ kind: 'poop', x: 60, y: 300, at: Date.now() });
+  assert(engine.derivedStats(s).waste.every((w) => w.kind !== 'poop'), 'saved poo is converted in derived state');
   const r = engine.cleanWaste(s, 0);
   assert(r.ok === true, `clean=${(r && r.message)}`);
-  assert(s.waste.length === 1, 'one pile left');
-  assert(s.meters.happiness > 60 || s.meters.happiness >= 0, 'mood bump applied without crash');
+  assert(s.waste.length === 1, 'cleanup still removes one waste entry');
+  const saved = engine.defaultState();
+  saved.waste = [{ kind: 'poop', x: 60, y: 300, at: Date.now() }];
+  engine.ensureState(saved);
+  assert(saved.waste[0].kind === 'pee', 'saved poo is migrated on load');
 });
 
 check('explore activities: six Asia trips, startable with energy', () => {
