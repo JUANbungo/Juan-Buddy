@@ -582,6 +582,16 @@ header h1:hover { color: #fff; }
   filter: grayscale(0.9);
 }
 
+.buddy-tile.locked {
+  opacity: 0.5;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.buddy-tile.locked:hover {
+  transform: none;
+}
+
 .b-tile-ico { font-size: 22px; }
 .b-name { font-size: 11.5px; font-weight: 700; margin-top: 3px; }
 .b-flag { font-size: 10.5px; color: var(--muted); margin-top: 1px; }

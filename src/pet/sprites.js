@@ -1091,6 +1091,25 @@ function ensureFoodSprite(delId) {
     }
 
     const SPRITE_SHEET_ROOTS = ['../../assets/pets/', 'assets/pets/', 'pets/'];
+    const SPRITE_SCRIPT_BASE = (() => {
+      try {
+        const script = typeof document !== 'undefined' ? document.currentScript : null;
+        return script && script.src ? script.src : '';
+      } catch {
+        return '';
+      }
+    })();
+
+    function frameRoots() {
+      if (SPRITE_SCRIPT_BASE) {
+        try {
+          return [new URL('../../assets/pets/', SPRITE_SCRIPT_BASE).href, ...SPRITE_SHEET_ROOTS];
+        } catch {
+          return [...SPRITE_SHEET_ROOTS];
+        }
+      }
+      return [...SPRITE_SHEET_ROOTS];
+    }
 
     function setSheetRoots(list) {
       if (Array.isArray(list) && list.length) SPRITE_SHEET_ROOTS.splice(0, SPRITE_SHEET_ROOTS.length, ...list);
@@ -1152,13 +1171,13 @@ function ensureFoodSprite(delId) {
       const key = `${info.petId}@${info.anim}`;
       let slot = sheetBank[key];
       if (!slot) {
-        slot = { frames: null, roots: SPRITE_SHEET_ROOTS.slice(), trying: false };
+        slot = { frames: null, roots: frameRoots(), trying: false };
         sheetBank[key] = slot;
       }
       if (slot.frames) return slot.frames;
       if (slot.trying) return null;
       slot.trying = true;
-      if (!slot.roots.length) slot.roots = SPRITE_SHEET_ROOTS.slice();
+      if (!slot.roots.length) slot.roots = frameRoots();
       const root = slot.roots.shift();
       if (root === undefined) { slot.trying = false; return null; }
       const img = new Image();

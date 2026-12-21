@@ -56,12 +56,17 @@
   const sprites = window.JBSprites;
   const motivation = window.JBMotivation || null;
   const STORE_KEY = 'juanbuddy-save-v1';
+  const saveAdapter = window.JBSaveAdapter && typeof window.JBSaveAdapter.createSaveAdapter === 'function'
+    ? window.JBSaveAdapter.createSaveAdapter(STORE_KEY)
+    : null;
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return engine.defaultState();
-      const saved = JSON.parse(raw);
+      const saved = saveAdapter ? saveAdapter.load() : (() => {
+        const raw = localStorage.getItem(STORE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      })();
+      if (!saved) return engine.defaultState();
       const d = engine.defaultState();
       return engine.ensureState({ ...d, ...saved,
         pet: { ...d.pet, ...(saved.pet || {}) },
@@ -81,6 +86,10 @@
   const listeners = [];
 
   function saveState() {
+    if (saveAdapter) {
+      saveAdapter.save(state);
+      return;
+    }
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (err) { /* storage full/unavailable */ }
   }
 
@@ -107,6 +116,7 @@
   }
 
   function setSpeciesId(speciesId) {
+    if (engine.isPetLocked(speciesId)) return false;
     const pet = sprites.getPetById(speciesId);
     if (!pet || pet.id !== speciesId) return false;
     state.pet.species = speciesId;
@@ -250,7 +260,10 @@
     return result;
   }
 
-  window.JBDevReset = () => { localStorage.removeItem(STORE_KEY); };
+  window.JBDevReset = () => {
+    if (saveAdapter) saveAdapter.clear();
+    else localStorage.removeItem(STORE_KEY);
+  };
   window.__JB_SAVE__ = saveState;
 
   window.BuddyAPI = {

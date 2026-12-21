@@ -5,6 +5,9 @@ const sprites = window.JBSprites;
 const sfx = window.JBSfx;
 
 const SAVE_KEY = 'juanbuddy-mobile-save';
+const saveAdapter = window.JBSaveAdapter && typeof window.JBSaveAdapter.createSaveAdapter === 'function'
+  ? window.JBSaveAdapter.createSaveAdapter(SAVE_KEY)
+  : null;
 
 const STATE_FILE = { IDLE: 'idle', WALK: 'walk', HAPPY: 'happy', EAT: 'eat', SLEEP: 'sleep' };
 const spriteImages = {};
@@ -19,7 +22,7 @@ function spriteFramesFor(speciesId, anim) {
       for (let f = 0; f < 4; f += 1) {
         const img = new Image();
         img.onerror = () => { img.bad = true; };
-        img.src = `sprites/${speciesId}_${STATE_FILE[st]}_${f}.png`;
+        img.src = `../assets/sprites/${speciesId}_${STATE_FILE[st]}_${f}.png`;
         imgs.push(img);
       }
       spriteImages[key] = imgs;
@@ -33,7 +36,7 @@ function spriteSingleFor(speciesId, anim) {
   if (!(key in spriteSingles)) {
     const img = new Image();
     img.onerror = () => { spriteSingles[key] = null; };
-    img.src = `sprites/${key}.png`;
+    img.src = `../assets/sprites/${key}.png`;
     spriteSingles[key] = img;
   }
   const img = spriteSingles[key];
@@ -47,7 +50,7 @@ function evoSingleFor(speciesId, anim) {
   if (!(key in evoSingles)) {
     const img = new Image();
     img.onerror = () => { evoSingles[key] = null; };
-    img.src = `sprites/evolutions/single/${key}.png`;
+    img.src = `../assets/sprites/evolutions/single/${key}.png`;
     evoSingles[key] = img;
   }
   const img = evoSingles[key];
@@ -56,9 +59,11 @@ function evoSingleFor(speciesId, anim) {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return engine.defaultState();
-    const saved = JSON.parse(raw);
+    const saved = saveAdapter ? saveAdapter.load() : (() => {
+      const raw = localStorage.getItem(SAVE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    })();
+    if (!saved) return engine.defaultState();
     const d = engine.defaultState();
     return engine.ensureState({
       ...d, ...saved,
@@ -78,6 +83,10 @@ function loadState() {
 let state = loadState();
 
 function save() {
+  if (saveAdapter) {
+    saveAdapter.save(state);
+    return;
+  }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (err) { /* storage full */ }
 }
 setInterval(save, 15000);
@@ -247,7 +256,7 @@ const petStateFor = () => {
 
 const eggImg = new Image();
 eggImg.onerror = () => { eggImg.bad = true; };
-eggImg.src = 'sprites/egg.png';
+eggImg.src = '../assets/sprites/egg.png';
 
 const petCanvas = $('m-pet');
 const petCtx = petCanvas.getContext('2d');
@@ -573,9 +582,15 @@ function renderBuddies() {
   if (!buddiesBuilt) {
     buddiesBuilt = true;
     for (const p of sprites.PET_ROSTER) {
+      const locked = engine.isPetLocked(p.id);
       const tile = document.createElement('div');
       tile.className = 'buddy-tile';
       tile.dataset.species = p.id;
+      tile.title = locked ? 'Coming soon' : `Country: ${p.country}`;
+      if (locked) {
+        tile.classList.add('locked');
+        tile.setAttribute('aria-disabled', 'true');
+      }
       const cv = document.createElement('canvas');
       cv.width = 32; cv.height = 32;
       try {
@@ -587,16 +602,19 @@ function renderBuddies() {
       const name = document.createElement('span');
       name.className = 'b-name';
       name.textContent = p.name;
-      const flag = document.createElement('span');
-      flag.className = 'b-flag';
-      flag.textContent = `${p.flag || ''} ${p.country}`;
       tile.appendChild(name);
-      tile.appendChild(flag);
-      tile.addEventListener('click', () => {
-        state.pet.species = p.id;
-        showToast(`${p.greeting}! ${p.name} joined you!`);
-        render(engine.derivedStats(state));
-      });
+      if (locked) {
+        const status = document.createElement('span');
+        status.className = 'b-desc';
+        status.textContent = 'Coming soon';
+        tile.appendChild(status);
+      } else {
+        tile.addEventListener('click', () => {
+          state.pet.species = p.id;
+          showToast(`${p.greeting}! ${p.name} joined you!`);
+          render(engine.derivedStats(state));
+        });
+      }
       grid.appendChild(tile);
       buddyTiles[p.id] = tile;
     }

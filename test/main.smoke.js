@@ -92,6 +92,11 @@ setTimeout(async () => {
     const snap2 = await handlers['buddy:get']();
     if (snap2.state.pet.species !== 'tala') throw new Error('species not applied');
 
+    const lockedPick = await handlers['buddy:action']({}, 'setSpecies', { speciesId: 'banog' });
+    if (lockedPick.ok) throw new Error('locked species selection should fail');
+    const snap3 = await handlers['buddy:get']();
+    if (snap3.state.pet.species !== 'tala') throw new Error('locked selection changed active pet');
+
     await handlers['buddy:saveNow']();
     const saveFile = path.join(fakeApp.getPath(), 'buddy-save.json');
     if (!fs.existsSync(saveFile)) throw new Error('save file not written');

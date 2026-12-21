@@ -175,6 +175,7 @@ function fullStateSnapshot(toast) {
 }
 
 function setSpeciesId(speciesId) {
+  if (engine.isPetLocked(speciesId)) return false;
   const { getPetById } = require('./src/pet/sprites');
   const pet = getPetById(speciesId);
   if (!pet || pet.id !== speciesId) return false;

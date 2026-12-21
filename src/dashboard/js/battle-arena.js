@@ -6,6 +6,13 @@
   "use strict";
 
   const tr = (s) => (global.JBI18n && global.JBI18n.t ? global.JBI18n.t(s) : s);
+  const DEFAULT_ASSET_BASE = (() => {
+    try {
+      const script = typeof document !== "undefined" ? document.currentScript : null;
+      if (script && script.src) return new URL("../../../assets", script.src).href;
+    } catch {}
+    return "../../assets";
+  })();
 
   const STORAGE_KEY = "juanBuddyBattleDeathState_v1";
   const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -138,7 +145,7 @@
 
   class JuanBuddyBattleArena {
     constructor(options = {}) {
-      this.assetBase = options.assetBase || "assets";
+      this.assetBase = options.assetBase || DEFAULT_ASSET_BASE;
       this.stageMount = options.stageMount || null;      // Container for Arena Stage
       this.selectorMount = options.selectorMount || null; // Container for Monster Cards
       this.homeElement = options.homeElement || null;     // Buddy's Home DOM element to hide when entering Arena

@@ -228,5 +228,36 @@ assert(motivation.fallbackEvent({ name: 'Chai', country: 'Thailand' }).romanizat
 assert(langMap['Philippines'].needsRomanization === false, 'Tagalog needs no romanization');
 assert(langMap['Japan'].needsRomanization === true, 'Japanese needs romanization');
 
+console.log('phase 1 locked pet tests');
+for (const id of ['nila', 'banog', 'banog_evo', 'muning', 'ran', 'ran_evo']) {
+  assert(engine.isPetLocked(id), `${id} should be locked`);
+}
+assert(engine.isPetLocked('pusa'), 'legacy Muning alias should be locked');
+assert(!engine.isPetLocked('muning_evo'), 'Muning Evo should remain unchanged');
+const mobileEngine = require('../mobile/engine');
+for (const id of ['nila', 'pusa', 'agila', 'ahas']) {
+  assert(mobileEngine.isPetLocked(id), `mobile ${id} should be locked`);
+}
+assert(!mobileEngine.isPetLocked('kala'), 'mobile Kala should remain available');
+
+const lockedShopState = engine.defaultState();
+lockedShopState.coins = 2000000;
+assert(!engine.buyShopPet(lockedShopState, 'nila').ok, 'locked pet cannot be bought');
+assert(!engine.derivedStats(lockedShopState).petShop.some((pet) => pet.id === 'nila'), 'locked pet is hidden from shop');
+
+const originalRandom = Math.random;
+try {
+  for (let i = 0; i < 50; i += 1) {
+    Math.random = () => i / 50;
+    const hatchState = engine.defaultState();
+    hatchState.pet.xp = 13;
+    engine.feed(hatchState, 'pandesal');
+    engine.tick(hatchState, 1, false);
+    assert(!engine.isPetLocked(hatchState.pet.species), `locked pet hatched: ${hatchState.pet.species}`);
+  }
+} finally {
+  Math.random = originalRandom;
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

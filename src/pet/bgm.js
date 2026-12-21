@@ -262,12 +262,17 @@
   // Android APK there is no bgm/ folder next to index.html, so trying it first
   // produced a 404 detour that could leave the phone silently without BGM.
   function assetUrls(rel) {
-    const base = [];
+    const urls = [];
     if (BGM_BASE) {
-      try { base.push(new URL('../../assets/' + rel, BGM_BASE).href); } catch (err) { /* ignore */ }
+      try { urls.push(new URL('../../assets/' + rel, BGM_BASE).href); } catch {}
     }
-    base.push(rel);
-    return base;
+    try {
+      if (root.location && root.location.href) {
+        urls.push(new URL('../../assets/' + rel, root.location.href).href);
+      }
+    } catch {}
+    urls.push(rel);
+    return urls;
   }
 
   function mp3Volume() { return Math.max(0, Math.min(1, volume * 0.5)); }
