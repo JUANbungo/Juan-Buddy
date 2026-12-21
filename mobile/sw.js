@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'juanbuddy-v4';
+const CACHE = 'juanbuddy-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './motivation.js',
   './sprites.js',
   './engine.js',
+  './storage/saveAdapter.js',
   './sfx.js',
   './bgm.js',
   './bgm/mp3/idle_pet_groove.mp3',

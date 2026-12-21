@@ -350,7 +350,7 @@ function renderItems(d) {
       const ico = document.createElement('img');
       ico.className = 'm-item-ico pixelated';
       ico.onerror = () => { ico.replaceWith(document.createTextNode(it.icon)); };
-      ico.src = it.id.startsWith('cos_') ? `sprites/items/cosmetics/${it.id}.png` : `sprites/items/equipment/${it.id}.png`;
+      ico.src = it.id.startsWith('cos_') ? `../assets/sprites/items/cosmetics/${it.id}.png` : `../assets/sprites/items/equipment/${it.id}.png`;
       row.appendChild(ico);
       const mid = document.createElement('div');
       mid.innerHTML = '<div class="a-name"></div><div class="a-rewards"></div>';

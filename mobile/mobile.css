@@ -271,6 +271,12 @@ main {
   text-align: center;
 }
 
+.buddy-tile.locked {
+  opacity: 0.5;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
 .buddy-tile.selected {
   border-color: #ffb64d;
   background: rgba(255, 182, 77, 0.08);

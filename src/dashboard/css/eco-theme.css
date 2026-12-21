@@ -472,27 +472,27 @@ body.eco-polished .modal-content {
    ========================================================================== */
 
 .eco-hud-header {
-  background: var(--eco-bg, #f4efe6) url('../../assets/wallpapers/juan_buddy_paw_06_peach.png') repeat;
+  background: var(--eco-bg, #f4efe6) url('../../../assets/wallpapers/juan_buddy_paw_06_peach.png') repeat;
   background-size: 606px 1016px;
   background-position: 0 0;
   background-attachment: fixed;
 }
-body.theme-mint .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_04_mint_green.png'); }
-body.theme-sky .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_02_sky_blue.png'); }
-body.theme-berry .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_03_sakura_pink.png'); }
-body.theme-violet .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_05_lavender.png'); }
-body.theme-sunset .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_09_sunshine_yellow.png'); }
-body.theme-classic .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_06_peach.png'); }
-body.wallpaw-cream .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_01_cream.png'); }
-body.wallpaw-sky_blue .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_02_sky_blue.png'); }
-body.wallpaw-sakura_pink .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_03_sakura_pink.png'); }
-body.wallpaw-mint_green .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_04_mint_green.png'); }
-body.wallpaw-lavender .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_05_lavender.png'); }
-body.wallpaw-peach .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_06_peach.png'); }
-body.wallpaw-dark_coffee .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_07_dark_coffee.png'); }
-body.wallpaw-aqua .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_08_aqua.png'); }
-body.wallpaw-sunshine_yellow .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_09_sunshine_yellow.png'); }
-body.wallpaw-periwinkle .eco-hud-header { background-image: url('../../assets/wallpapers/juan_buddy_paw_10_periwinkle.png'); }
+body.theme-mint .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_04_mint_green.png'); }
+body.theme-sky .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_02_sky_blue.png'); }
+body.theme-berry .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_03_sakura_pink.png'); }
+body.theme-violet .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_05_lavender.png'); }
+body.theme-sunset .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_09_sunshine_yellow.png'); }
+body.theme-classic .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_06_peach.png'); }
+body.wallpaw-cream .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_01_cream.png'); }
+body.wallpaw-sky_blue .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_02_sky_blue.png'); }
+body.wallpaw-sakura_pink .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_03_sakura_pink.png'); }
+body.wallpaw-mint_green .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_04_mint_green.png'); }
+body.wallpaw-lavender .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_05_lavender.png'); }
+body.wallpaw-peach .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_06_peach.png'); }
+body.wallpaw-dark_coffee .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_07_dark_coffee.png'); }
+body.wallpaw-aqua .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_08_aqua.png'); }
+body.wallpaw-sunshine_yellow .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_09_sunshine_yellow.png'); }
+body.wallpaw-periwinkle .eco-hud-header { background-image: url('../../../assets/wallpapers/juan_buddy_paw_10_periwinkle.png'); }
 
 /* Translucent ink backdrop so header text stays readable on light & dark WallPaws */
 .brand {

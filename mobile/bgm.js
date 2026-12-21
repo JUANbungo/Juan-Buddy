@@ -256,8 +256,13 @@
   function assetUrls(rel) {
     const urls = [];
     if (BGM_BASE) {
-      try { urls.push(new URL('../../assets/' + rel, BGM_BASE).href); } catch (err) { /* ignore */ }
+      try { urls.push(new URL('../assets/' + rel, BGM_BASE).href); } catch {}
     }
+    try {
+      if (root.location && root.location.href) {
+        urls.push(new URL('../assets/' + rel, root.location.href).href);
+      }
+    } catch {}
     urls.push(rel);
     return urls;
   }

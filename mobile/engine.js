@@ -1,13 +1,19 @@
 'use strict';
 
 (function (root, factory) {
-  const api = factory(typeof module !== 'undefined' && module.exports ? require('../pet/sprites.js') : root.JBSprites);
+  const api = factory(typeof module !== 'undefined' && module.exports ? require('./sprites.js') : root.JBSprites);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
   root.JBEngine = api;
 })(typeof self !== 'undefined' ? self : this, function (spritesApi) {
 const DELICACIES = spritesApi.DELICACIES;
+const LOCKED_PET_IDS = new Set(['nila', 'banog', 'banog_evo', 'muning', 'ran', 'ran_evo', 'pusa', 'agila', 'ahas']);
+
+function isPetLocked(speciesId) {
+  const id = spritesApi.normalizeSpeciesId ? spritesApi.normalizeSpeciesId(speciesId) : speciesId;
+  return typeof id === 'string' && LOCKED_PET_IDS.has(id);
+}
 
 const FOODS = Object.fromEntries(DELICACIES.map((d) => [d.id, {
   id: d.id,
@@ -1035,7 +1041,7 @@ function applyLevelUps(state) {
 
 const HATCH_RARITY_WEIGHTS = { pusa: 0.35, agila: 0.35, uwak: 0.35, ahas: 0.35 };
 function rollHatchSpecies() {
-  const roster = (spritesApi.PET_ROSTER || []).filter((pt) => !pt.shopOnly);
+  const roster = (spritesApi.PET_ROSTER || []).filter((pt) => !pt.shopOnly && !isPetLocked(pt.id));
   if (!roster.length) return 'kala';
   const total = roster.reduce((sum, pt) => sum + (HATCH_RARITY_WEIGHTS[pt.id] || 1), 0);
   let roll = Math.random() * total;
@@ -1475,6 +1481,7 @@ function buyShopPet(state, petId) {
   if (gate) return gate;
   const def = SHOP_PETS.find((pt) => pt.id === petId);
   if (!def) return { ok: false, message: 'Unknown pet.' };
+  if (isPetLocked(def.id)) return { ok: false, message: `${def.name} is coming soon and is not available yet.` };
   if (state.pet.species === def.id) return { ok: false, message: `\ud83d\udc09 You already have ${def.name}!` };
   if (state.coins < def.cost) return { ok: false, message: `\ud83e\ude99 Not enough coins \u2014 ${def.name} costs ${def.cost.toLocaleString('en-US')}! Work + battle + invest para sa 1,000,000!` };
   state.coins -= def.cost;
@@ -1533,7 +1540,7 @@ function derivedStats(state) {
       return { feed: q.feed, play: q.play, clean: q.clean, feedClaimed: q.feedClaimed, playClaimed: q.playClaimed, cleanClaimed: q.cleanClaimed, rewardCoins: QUEST_REWARD.coins, rewardXp: QUEST_REWARD.xp };
     })(),
     milestones: state.milestones ? { ...state.milestones } : { rename60: false, pathReset100: false, coins150: false, badge300: false },
-    petShop: SHOP_PETS.map((pt) => ({
+    petShop: SHOP_PETS.filter((pt) => !isPetLocked(pt.id)).map((pt) => ({
       ...pt,
       owned: state.pet.species === pt.id,
       affordable: state.coins >= pt.cost,
@@ -1735,6 +1742,7 @@ return {
   ITEMS,
   ITEM_SLOTS,
   SHOP_PETS,
+  isPetLocked,
   EVOLVE_LEVEL,
   EVO_STONE_ID,
   buyItem,

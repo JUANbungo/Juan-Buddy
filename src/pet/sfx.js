@@ -28,20 +28,18 @@
     if (cs && cs.src && /^(https?|file):/i.test(cs.src) && cs.src.indexOf('blob:') !== 0) SFX_BASE = cs.src;
   } catch (err) { SFX_BASE = ''; }
 
-  function pageRelativeFirst() {
-    try {
-      if (typeof root.location !== 'undefined' && /^(https?):/i.test(root.location.href)) return true;
-    } catch (err) { /* ignore */ }
-    return false;
-  }
-
   function wavUrls(rel) {
     const urls = [];
     if (SFX_BASE) {
-      try { urls.push(new URL('../../assets/sfx/' + rel, SFX_BASE).href); } catch (err) { /* ignore */ }
+      try { urls.push(new URL('../../assets/sfx/' + rel, SFX_BASE).href); } catch {}
     }
+    try {
+      if (root.location && root.location.href) {
+        urls.push(new URL('../../assets/sfx/' + rel, root.location.href).href);
+      }
+    } catch {}
     urls.push('assets/sfx/' + rel);
-    return pageRelativeFirst() ? urls.slice().reverse() : urls;
+    return urls;
   }
 
   const CRY_IDS = ['banog', 'bantay', 'bao', 'bara', 'chai', 'dragon', 'egg', 'gagak', 'gino', 'kala', 'linh', 'merli', 'misha', 'mochi', 'muning', 'raja', 'ran', 'rimau', 'tala'];

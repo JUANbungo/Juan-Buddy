@@ -2,6 +2,7 @@
 
 const api = window.BuddyAPI;
 const sprites = window.JBSprites;
+const engine = window.JBEngine;
 const sfx = window.JBSfx;
 const cuteSfx = window.CuteSfx;
 const bgm = window.JBBgm;
@@ -784,9 +785,14 @@ function renderBuddyPicker(s) {
   if (!buddyTilesBuilt) {
     for (const p of sprites.PET_ROSTER) {
       const tile = document.createElement('div');
+      const locked = engine.isPetLocked(p.id);
       tile.className = 'buddy-tile';
       tile.dataset.species = p.id;
-      tile.title = p.description || p.species;
+      tile.title = locked ? 'Coming soon' : (p.description || p.species);
+      if (locked) {
+        tile.classList.add('locked');
+        tile.setAttribute('aria-disabled', 'true');
+      }
       if (s.pet.species === p.id) tile.classList.add('selected');
       else if (s.pet.stage === 'egg') tile.classList.add('mystery');
       const animInfo = PET_PREVIEW_PNG[p.id] ? { src: PET_PREVIEW_PNG[p.id] } : null;
@@ -823,14 +829,16 @@ function renderBuddyPicker(s) {
       const name = document.createElement('span');
       name.className = 'b-name';
       name.textContent = p.name;
-      const flag = document.createElement('span');
-      flag.className = 'b-flag';
-      flag.appendChild(flagCanvas(p.country, 20, 14));
-      flag.appendChild(document.createTextNode(` ${p.country}`));
       tile.appendChild(vis);
       tile.appendChild(name);
-      tile.appendChild(flag);
-      tile.addEventListener('click', () => openBuddyPreview(p));
+      if (locked) {
+        const status = document.createElement('span');
+        status.className = 'b-desc';
+        status.textContent = 'Coming soon';
+        tile.appendChild(status);
+      } else {
+        tile.addEventListener('click', () => openBuddyPreview(p));
+      }
       grid.appendChild(tile);
     }
     buddyTilesBuilt = true;
@@ -855,10 +863,16 @@ function buddyPreviewEsc(e) {
 
 function openBuddyPreview(p) {
   closeBuddyPreview();
+  if (engine.isPetLocked(p.id)) return;
   const BS = window.JBBattleSkills || null;
   const isEvo = typeof p.id === 'string' && p.id.endsWith('_evo');
   const kit = BS ? BS.petKit(p.id, isEvo) : null;
   const battleBase = '../../assets/battle/';
+  const description = [
+    p.country ? `Country: ${p.country}` : '',
+    p.species || '',
+    p.favoriteFood ? `Favorite food: ${p.favoriteFood.replace(/_/g, ' ')}` : '',
+  ].filter(Boolean).join(' · ');
 
   const anims = (sprites.PET_SHEET_ANIMS[p.id] ? Object.keys(sprites.PET_SHEET_ANIMS[p.id]) : ['idle'])
     .map((a) => ({ anim: a, label: a.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) }));
@@ -883,7 +897,6 @@ function openBuddyPreview(p) {
     <div class="buddy-preview-card">
       <div class="bp-head">
         <span class="bp-name">${p.name}</span>
-        <span class="bp-country">${p.flag || ''} ${p.country || ''}</span>
         <button class="bp-close" title="Close" type="button">\u2715</button>
       </div>
       <div class="bp-stage-wrap">
@@ -892,7 +905,7 @@ function openBuddyPreview(p) {
       <div class="bp-anim-btns">
         ${anims.map((a, i) => `<button class="bp-anim-btn ${i === 0 ? 'on' : ''}" data-anim="${a.anim}" type="button">${a.label}</button>`).join('')}
       </div>
-      <div class="bp-species muted small">${p.species || ''}${p.favoriteFood ? ` \u00b7 Favorite food: ${p.favoriteFood.replace(/_/g, ' ')}` : ''}</div>
+      <div class="bp-species muted small">${description}</div>
       <div class="bp-kit-left">${kitHtml}</div>
     </div>`;
   document.body.appendChild(modal);
@@ -5262,6 +5275,11 @@ function openBuddyProfile() {
   if (!modal || !body || !d || !st) return;
   const pet = st.pet || {};
   const species = sprites.normalizeSpeciesId(pet.species || 'kala');
+  const petDef = sprites.getPetById(species);
+  const petDescription = [
+    petDef && petDef.country ? `Country: ${petDef.country}` : '',
+    petDef && petDef.species ? petDef.species : '',
+  ].filter(Boolean).join(' · ');
   const rpg = d.rpg || {};
   const bs = rpg.battle || {};
   const col = d.collection || {};
@@ -5292,6 +5310,7 @@ function openBuddyProfile() {
       <img class="bp-face pixelated" src="${faceSrc}" alt="" draggable="false" />
       <div class="bp-profile-id">
         <div class="bp-profile-name">${pet.name || 'Buddy'} <span class="bp-profile-lvl">LV ${pet.level || 1}</span></div>
+        <div class="bp-profile-description muted small">${petDescription}</div>
         <div class="bp-profile-sub">\u23F3 ${rpg.daysPlayed || 0} day${(rpg.daysPlayed || 0) === 1 ? '' : 's'} played \u00b7 \u2694\uFE0F ${bs.wins || 0}W / ${bs.losses || 0}L \u00b7 \uD83D\uDC3E ${col.count || 1} buddy collected</div>
       </div>
     </div>

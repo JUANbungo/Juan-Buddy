@@ -82,5 +82,26 @@ console.log('effect timers use Date.now');
   }
 }
 
+console.log('phase 1 path and adapter wiring');
+{
+  const eco = fs.readFileSync(path.join(root, 'src', 'dashboard', 'css', 'eco-theme.css'), 'utf8');
+  assert(!eco.includes("url('../../assets/wallpapers/"), 'wallpaper paths must not resolve under src/assets');
+  assert(eco.includes('../../../assets/wallpapers/'), 'wallpaper paths must resolve from dashboard/css');
+
+  const mobileExample = fs.readFileSync(path.join(root, 'mobile', 'sprites', 'ui', 'hud_icons', 'hud_layout_example.html'), 'utf8');
+  assert(mobileExample.includes('../../../../assets/sprites/ui/hud_icons/'), 'mobile HUD example must use root assets');
+
+  const mobileEngine = fs.readFileSync(path.join(root, 'mobile', 'engine.js'), 'utf8');
+  assert(mobileEngine.includes("require('./sprites.js')"), 'mobile CommonJS sprite import must be valid');
+
+  const dashboardHtml = fs.readFileSync(path.join(root, 'src', 'dashboard', 'index.html'), 'utf8');
+  const adapterIndex = dashboardHtml.indexOf('../storage/saveAdapter.js');
+  const browserApiIndex = dashboardHtml.indexOf('browser-api.js');
+  assert(adapterIndex >= 0 && browserApiIndex > adapterIndex, 'save adapter must load before browser-api');
+
+  const mobileHtml = fs.readFileSync(path.join(root, 'mobile', 'index.html'), 'utf8');
+  assert(mobileHtml.includes('storage/saveAdapter.js'), 'mobile must load the save adapter');
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

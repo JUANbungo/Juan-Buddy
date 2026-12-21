@@ -12,9 +12,11 @@ fs.rmSync(pages, { recursive: true, force: true });
 const dashDir = path.join(pages, 'src', 'dashboard');
 const petDir = path.join(pages, 'src', 'pet');
 const engDir = path.join(pages, 'src', 'engine');
+const storageDir = path.join(pages, 'src', 'storage');
 fs.mkdirSync(dashDir, { recursive: true });
 fs.mkdirSync(petDir, { recursive: true });
 fs.mkdirSync(engDir, { recursive: true });
+fs.mkdirSync(storageDir, { recursive: true });
 
 fs.copyFileSync(path.join(root, 'src', 'dashboard', 'index.html'), path.join(dashDir, 'index.html'));
 fs.copyFileSync(path.join(root, 'src', 'dashboard', 'dashboard.js'), path.join(dashDir, 'dashboard.js'));
@@ -24,6 +26,7 @@ fs.cpSync(path.join(root, 'src', 'dashboard', 'css'), path.join(dashDir, 'css'),
 fs.cpSync(path.join(root, 'src', 'dashboard', 'js'), path.join(dashDir, 'js'), { recursive: true });
 fs.cpSync(path.join(root, 'src', 'dashboard', 'assets'), path.join(dashDir, 'assets'), { recursive: true });
 fs.copyFileSync(path.join(root, 'src', 'engine', 'engine.js'), path.join(engDir, 'engine.js'));
+fs.cpSync(path.join(root, 'src', 'storage'), storageDir, { recursive: true });
 for (const f of ['sprites.js', 'sfx.js', 'bgm.js', 'motivation.js', 'battle-skills.js']) {
   fs.copyFileSync(path.join(root, 'src', 'pet', f), path.join(petDir, f));
 }
