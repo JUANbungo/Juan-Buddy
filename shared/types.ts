@@ -1,3 +1,5 @@
+import type { FacingDirection, Vec2, ZoneId } from "./worldMap";
+
 export type PetVisualState =
   | 'SLEEPING'
   | 'CRITICAL_SICK'
@@ -82,4 +84,143 @@ export interface SaveMigrationPayload {
     [key: string]: unknown;
   };
   [key: string]: unknown;
+}
+
+export type PortalZone = "park" | "explore_asia";
+
+export interface ParkPlayerSnapshot {
+  playerId: string;
+  nickname: string;
+  zoneId: ZoneId;
+  x: number;
+  y: number;
+  facing: FacingDirection;
+  activePetSpeciesId: string;
+  petVisualState: PetVisualState;
+  portalZone: PortalZone;
+}
+
+export interface ParkStateSnapshot {
+  players: ParkPlayerSnapshot[];
+}
+
+export type ChatChannel = "zone" | "global";
+
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  nickname: string;
+  channel: ChatChannel;
+  text: string;
+  createdAt: string;
+}
+
+export interface ChatSendPayload {
+  channel: ChatChannel;
+  text: string;
+}
+
+export interface PortalTransitionPayload {
+  portalId: string;
+  sourceZone: ZoneId;
+  targetZone: ZoneId;
+  spawn: Vec2;
+  returnHome: {
+    targetZone: "home";
+    spawn: Vec2;
+  };
+}
+
+export type ParkErrorCode =
+  | "UNAUTHENTICATED"
+  | "PLAYER_NOT_FOUND"
+  | "PLAYER_ALREADY_ACTIVE"
+  | "INVALID_PAYLOAD"
+  | "RATE_LIMITED"
+  | "PORTAL_NOT_FOUND"
+  | "OUT_OF_TRIGGER_RANGE"
+  | "PET_SLEEPING"
+  | "PET_CRITICAL_SICK"
+  | "PET_NEGLECTED"
+  | "INVALID_SPAWN"
+  | "ZONE_NOT_FOUND"
+  | "WARP_FAILED"
+  | "CHAT_MUTED";
+
+export interface ParkErrorPayload {
+  code: ParkErrorCode;
+  message: string;
+  portalId?: string;
+  zoneId?: ZoneId;
+  retryAfterMs?: number;
+}
+
+export type TradeStatus = "OPEN" | "LOCKED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+
+export interface TradeItemAmount {
+  itemId: string;
+  quantity: number;
+}
+
+export interface TradeListing {
+  id: string;
+  makerId: string;
+  takerId: string | null;
+  offeredPetId: string | null;
+  requestedPetId: string | null;
+  offeredItems: TradeItemAmount[];
+  requestedItems: TradeItemAmount[];
+  offeredGold: number;
+  requestedGold: number;
+  feeRate: number;
+  feeAmount: number;
+  status: TradeStatus;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface CreateTradePayload {
+  offeredPetId?: string | null;
+  requestedPetId?: string | null;
+  offeredItems?: TradeItemAmount[];
+  requestedItems?: TradeItemAmount[];
+  offeredGold?: number;
+  requestedGold?: number;
+}
+
+export interface TradeListQuery {
+  status?: TradeStatus | "ACTIVE";
+  makerId?: string;
+  takerId?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface TradeListResult {
+  items: TradeListing[];
+  nextCursor: string | null;
+}
+
+export type TradeErrorCode =
+  | "INVALID_TRADE"
+  | "TRADE_NOT_FOUND"
+  | "TRADE_NOT_OPEN"
+  | "TRADE_ALREADY_TAKEN"
+  | "TRADE_FORBIDDEN"
+  | "PLAYER_NOT_FOUND"
+  | "IDEMPOTENCY_CONFLICT"
+  | "PET_NOT_FOUND"
+  | "PET_NOT_OWNED"
+  | "PET_ALREADY_LISTED"
+  | "PET_NOT_TRADEABLE"
+  | "ITEM_NOT_OWNED"
+  | "ITEM_ALREADY_LISTED"
+  | "INSUFFICIENT_GOLD"
+  | "INSUFFICIENT_ITEMS"
+  | "ANTI_BOT_GATE";
+
+export interface TradeErrorPayload {
+  code: TradeErrorCode;
+  message: string;
 }

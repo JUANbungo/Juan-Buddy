@@ -6,6 +6,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "allowJs": true,
     "checkJs": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
@@ -16,6 +18,7 @@
   },
   "include": [
     "shared/**/*.ts",
+    "server/**/*.ts",
     "src/**/*.ts",
     "src/**/*.js",
     "test/**/*.ts"
