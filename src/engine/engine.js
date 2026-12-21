@@ -1006,6 +1006,9 @@ function ensureState(state) {
     if (state[key] === undefined) state[key] = fresh[key];
   }
   if (!state.collection || typeof state.collection !== 'object' || !state.collection.seen || typeof state.collection.seen !== 'object') state.collection = { seen: {} };
+  if (!POO_ENABLED && Array.isArray(state.waste)) {
+    for (const w of state.waste) if (w && w.kind === 'poop') w.kind = 'pee';
+  }
   if (typeof state.pet.species === 'string' && state.pet.species && state.pet.stage !== 'egg') {
     const colEntry = state.collection.seen[state.pet.species] || {};
     state.collection.seen[state.pet.species] = { evolved: !!state.pet.evolved || !!colEntry.evolved };
@@ -2026,7 +2029,7 @@ function derivedStats(state) {
     danger: Math.max(0, Math.min(1, (state.neglect || 0) / DEATH_SECONDS)),
     dead: state.dead,
     stats: state.stats,
-    waste: (state.waste || []).map((w, i) => ({ ...w, index: i })),
+    waste: (state.waste || []).map((w, i) => ({ ...w, kind: !POO_ENABLED && w.kind === 'poop' ? 'pee' : w.kind, index: i })),
     rpg: rpgStats(state),
     collection: (function () {
       const bonuses = collectionBonusesOf(state);
@@ -2084,12 +2087,13 @@ function setSettings(state, payload) {
 }
 
 const WASTE_CAP = 5;
+const POO_ENABLED = false;
 
 function spawnWaste(state) {
   if (!state.waste) state.waste = [];
   if (state.waste.length >= WASTE_CAP) return;
   state.waste.push({
-    kind: Math.random() < 0.55 ? 'poop' : 'pee',
+    kind: POO_ENABLED && Math.random() < 0.55 ? 'poop' : 'pee',
     x: 60 + Math.floor(Math.random() * 360),
     y: 300 + Math.floor(Math.random() * 48),
     at: Date.now(),
@@ -2262,6 +2266,7 @@ return {
   choosePath,
   cleanWaste,
   spawnWaste,
+  POO_ENABLED,
   petBattleStats,
   rpgUnlocked,
   ACHIEVEMENTS,
