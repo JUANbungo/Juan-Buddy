@@ -115,7 +115,7 @@ console.log('visual cleanup regressions');
   assert(dash.includes('return tickerText('), 'HUD speech ticker must strip emoji');
   const dashboardHtml = fs.readFileSync(path.join(root, 'src', 'dashboard', 'index.html'), 'utf8');
   assert(!dashboardHtml.includes('&#10024; Ready for a cozy day!'), 'HUD ticker initial text must be plain text');
-  assert(dash.includes('petSwimActive = false;\n  if (activeAct'), 'swim state must reset before each scene draw');
+  assert(/petSwimActive = false;\r?\n  if \(activeAct/.test(dash), 'swim state must reset before each scene draw');
   assert(!dash.includes('shadowCx'), 'pet ground shadow must stay removed');
 
   const mobile = fs.readFileSync(path.join(root, 'mobile', 'app.js'), 'utf8');
